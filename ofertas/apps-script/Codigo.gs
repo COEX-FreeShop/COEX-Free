@@ -18,7 +18,7 @@ const CLAVE = 'cambiar-esta-clave';
 const ADJUNTAR_HASTA_MB = 18;
 
 function doGet(e) {
-  const p = e.parameter || {};
+  const p = (e && e.parameter) || {};
   try {
     if (p.accion === 'ping') {
       if (p.clave !== CLAVE) return json({ ok: false, error: 'Clave incorrecta' });
