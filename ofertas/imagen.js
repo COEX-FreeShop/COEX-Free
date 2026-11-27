@@ -1,7 +1,7 @@
 // =====================================================================
 //  Foto del producto: cargar (archivo, pegar, URL), quitar el fondo y recortar.
 // =====================================================================
-import { CONFIG } from './config.js';
+
 
 const BG_REMOVAL = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
 let contador = 1;
@@ -35,15 +35,7 @@ export async function blobDesdeURL(url, scriptUrl) {
     const r = await fetch(url, { mode: 'cors' });
     if (r.ok) { const b = await r.blob(); if (b.type.startsWith('image/')) return b; }
   } catch (_) { /* sigue */ }
-  // 2) a través del Apps Script (sin restricciones de CORS)
-  const su = scriptUrl || CONFIG.SCRIPT_URL;
-  if (!su) throw new Error('Ese sitio no deja descargar la imagen directamente. Copiá la imagen (no la dirección) y pegala, o descargala y subila. (Con el Apps Script configurado esto funciona solo.)');
-  const r = await fetch(su + '?accion=imagen&url=' + encodeURIComponent(url));
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'No se pudo traer la imagen.');
-  const bin = atob(j.data); const u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return new Blob([u8], { type: j.mime || 'image/jpeg' });
+  throw new Error('Ese sitio no deja traer la imagen por su dirección. Abrí la imagen, hacé clic derecho → "Copiar imagen" y pegala acá (Ctrl+V), o guardala y usá "Subir / sacar foto".');
 }
 
 // ---------- quitar fondo ----------

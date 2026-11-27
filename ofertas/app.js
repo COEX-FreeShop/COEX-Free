@@ -226,33 +226,63 @@ $('#b-video').onclick = () => intentar(async () => {
 function aBase64(blob) {
   return new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = mal; r.readAsDataURL(blob); });
 }
+// ---------- envío a Drive: a través de una ventanita de Google (pide iniciar sesión con una cuenta de Google) ----------
+function abrirPuente(url) {
+  const w = window.open(url + (url.includes('?') ? '&' : '?') + 'accion=puente', 'coex-puente', 'width=480,height=600');
+  if (!w) throw new Error('El navegador bloqueó la ventana de Google. Permití las ventanas emergentes para esta página y probá de nuevo.');
+  return w;
+}
+function hablarConPuente(w, mensaje, espera = 10 * 60000) {
+  return new Promise((ok, mal) => {
+    const pedido = Math.random().toString(36).slice(2);
+    const t0 = Date.now(); let enviado = false, fin = false;
+    const limpiar = () => { fin = true; clearInterval(reloj); window.removeEventListener('message', oir); };
+    const reloj = setInterval(() => {
+      if (fin) return;
+      if (w.closed) { limpiar(); mal(new Error('Se cerró la ventana de Google antes de terminar.')); }
+      else if (Date.now() - t0 > espera) { limpiar(); mal(new Error('Google tardó demasiado en responder.')); }
+    }, 800);
+    async function oir(ev) {
+      let host = ''; try { host = new URL(ev.origin).hostname; } catch (_) { }
+      if (!host.endsWith('.googleusercontent.com')) return;
+      const d = ev.data || {};
+      if (d.tipo === 'puente-listo' && !enviado) {
+        enviado = true;
+        try { ev.source.postMessage({ ...(await mensaje), pedido }, ev.origin); }
+        catch (err) { limpiar(); mal(err); }
+      } else if (d.tipo === 'resultado' && d.pedido === pedido) {
+        limpiar(); d.ok ? ok(d) : mal(new Error(d.error || 'Error en Google'));
+      }
+    }
+    window.addEventListener('message', oir);
+  });
+}
+function faltaConfig() {
+  document.querySelector('details').open = true; $('#c-url').focus();
+  throw new Error('Falta configurar la dirección del Apps Script (abajo, en Configuración).');
+}
+
 $('#b-enviar').onclick = () => intentar(async () => {
   const c = conf();
-  if (!c.url) { document.querySelector('details').open = true; $('#c-url').focus(); throw new Error('Falta configurar la dirección del Apps Script (abajo, en Configuración).'); }
+  if (!c.url) faltaConfig();
   if (!videoBlob) throw new Error('Primero generá el video.');
+  const w = abrirPuente(c.url); // se abre ya, dentro del clic, para que el navegador no la bloquee
   const b = $('#b-enviar'); b.disabled = true;
-  $('#v-estado').textContent = 'Subiendo a Drive…'; $('#v-estado').className = 'estado';
+  $('#v-estado').textContent = 'Se abrió una ventana de Google: si te lo pide, iniciá sesión. Subiendo…'; $('#v-estado').className = 'estado';
   try {
-    const vista = renderFijo('pantalla', 1280);
-    const cuerpo = {
-      accion: 'video', clave: c.clave,
-      nombre: $('#b-bajar').download, mime: videoBlob.type, datos: await aBase64(videoBlob),
-      miniatura: vista.toDataURL('image/jpeg', 0.85).split(',')[1],
-      titulo: [D.titulo, D.sub].filter(Boolean).join(' — '),
-      detalle: resumenPrecios(),
-    };
-    $('#v-estado').textContent = `Subiendo a Drive… (${(videoBlob.size / 1048576).toFixed(0)} MB, puede tardar 1–2 minutos)`;
-    let j;
-    try {
-      const r = await fetch(c.url, { method: 'POST', body: JSON.stringify(cuerpo) }); // text/plain: sin "preflight" CORS
-      const txt = await r.text();
-      try { j = JSON.parse(txt); }
-      catch (_) { throw new Error('El Apps Script no respondió bien. Revisá que la implementación tenga acceso "Cualquier persona" y que sea la versión nueva.'); }
-    } catch (err) {
-      if (err instanceof TypeError) throw new Error('No se pudo conectar con el Apps Script. Revisá la dirección /exec y que el acceso sea "Cualquier persona".');
-      throw err;
-    }
-    if (!j.ok) throw new Error('Apps Script: ' + (j.error || 'error desconocido'));
+    const armar = (async () => {
+      const b64 = await aBase64(videoBlob), TAM = 4 * 1024 * 1024, partes = [];
+      for (let i = 0; i < b64.length; i += TAM) partes.push(b64.slice(i, i + TAM));
+      return {
+        tipo: 'video', clave: c.clave, partes,
+        meta: {
+          nombre: $('#b-bajar').download, mime: videoBlob.type,
+          miniatura: renderFijo('pantalla', 1280).toDataURL('image/jpeg', 0.85).split(',')[1],
+          titulo: [D.titulo, D.sub].filter(Boolean).join(' — '), detalle: resumenPrecios(),
+        },
+      };
+    })();
+    const j = await hablarConPuente(w, armar);
     $('#v-estado').innerHTML = `Enviado ✓ — <a href="${esc(j.url)}" target="_blank" rel="noopener">ver en Drive</a>`;
     $('#v-estado').className = 'estado ok';
   } catch (err) {
@@ -270,13 +300,14 @@ function resumenPrecios() {
 $('#c-probar').onclick = () => intentar(async () => {
   const url = $('#c-url').value.trim(), clave = $('#c-clave').value;
   localStorage.setItem(CONF_LS, JSON.stringify({ url, clave }));
-  const s = $('#c-estado'); s.textContent = 'Probando…'; s.className = 'estado';
+  const s = $('#c-estado');
+  if (!url) { s.textContent = 'Pegá la dirección del Apps Script.'; s.className = 'estado error'; return; }
+  const w = abrirPuente(url);
+  s.textContent = 'Se abrió una ventana de Google: si te lo pide, iniciá sesión…'; s.className = 'estado';
   try {
-    const r = await fetch(url + '?accion=ping&clave=' + encodeURIComponent(clave));
-    const j = await r.json();
-    s.textContent = j.ok ? `Conectado ✓ (los videos van a "${j.carpeta}")` : (j.error || 'Error');
-    s.className = 'estado ' + (j.ok ? 'ok' : 'error');
-  } catch (_) { s.textContent = 'No responde. Revisá la dirección y que el Apps Script esté implementado para "Cualquier persona".'; s.className = 'estado error'; }
+    const j = await hablarConPuente(w, Promise.resolve({ tipo: 'ping', clave }), 5 * 60000);
+    s.textContent = `Conectado ✓ (los videos van a "${j.carpeta}")`; s.className = 'estado ok';
+  } catch (err) { s.textContent = err.message; s.className = 'estado error'; }
 });
 $('#b-reset').onclick = async () => {
   if (!confirm('¿Borrar los textos, precios y la foto cargados en este dispositivo?')) return;
