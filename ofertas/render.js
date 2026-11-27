@@ -24,10 +24,12 @@ function cargarImg(src) {
   return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 }
 export async function cargarRecursos(base = 'assets/') {
-  const [fondo, textura, bolsa, logo] = await Promise.all(
-    ['fondo.jpg', 'textura.jpg', 'bolsa.png', 'logo.png'].map(f => cargarImg(base + f)));
-  Object.assign(R, { fondo, textura, bolsa, logo });
-  await Promise.all(['400', '700', '800', '900'].map(w => document.fonts.load(`${w} 100px Montserrat`)));
+  const [fondo, textura, bolsa, logo, logoBlanco] = await Promise.all(
+    ['fondo.jpg', 'textura.jpg', 'bolsa.png', 'logo.png', 'logo-blanco.png'].map(f => cargarImg(base + f)));
+  Object.assign(R, { fondo, textura, bolsa, logo, logoBlanco });
+  const fantasie = new FontFace('Fantasie', `url(${base}Fantasie.otf)`);
+  document.fonts.add(await fantasie.load());
+  await Promise.all(['400', '500', '700', '800', '900'].map(w => document.fonts.load(`${w} 100px Montserrat`)));
   return R;
 }
 export function ejemploProducto(base = 'assets/') { return cargarImg(base + 'ejemplo-producto.png'); }
@@ -130,7 +132,7 @@ function an(t, key) {
   const id = { a: 1, dx: 0, dy: 0, s: 1 };
   if (t == null) return id;
   const P = (ini, dur) => clamp((t - ini) / dur);
-  const salida = 1 - easeOut(P(14.35, 0.6));       // todo se va al final para que el loop sea limpio
+  const salida = 1; // la tarjeta se tapa con el cierre azul (ver dibujarCierre)
   const pulso = (p0) => { const p = P(p0, 0.7); return 1 + 0.06 * Math.sin(Math.PI * p); };
   let o;
   switch (key) {
@@ -140,12 +142,12 @@ function an(t, key) {
     case 'titulo':   { const p = easeOut(P(0.7, 0.8)); o = { a: p, dx: (1 - p) * 450, s: 1 }; break; }
     case 'sub':      { const p = easeOut(P(0.95, 0.8)); o = { a: p, dx: (1 - p) * 450, s: 1 }; break; }
     case 'caja1':    { const p = easeBack(P(1.5, 0.6)); o = { a: clamp(P(1.5, 0.3)), s: 0.6 + 0.4 * p }; break; }
-    case 'caja2':    { const p = easeBack(P(2.0, 0.7)); o = { a: clamp(P(2.0, 0.3)), s: (0.5 + 0.5 * p) * pulso(5) * pulso(9) * pulso(12.6) }; break; }
+    case 'caja2':    { const p = easeBack(P(2.0, 0.7)); o = { a: clamp(P(2.0, 0.3)), s: (0.5 + 0.5 * p) * pulso(4.6) * pulso(8.2) }; break; }
     default:
       if (key.startsWith('promo')) {
         const i = +key.slice(5), ini = 2.0 + i * 0.3;
         const p = easeBack(P(ini, 0.6));
-        o = { a: clamp(P(ini, 0.25)), s: (0.5 + 0.5 * p) * pulso(5 + i * 0.35) * pulso(9.5 + i * 0.35) };
+        o = { a: clamp(P(ini, 0.25)), s: (0.5 + 0.5 * p) * pulso(4.6 + i * 0.35) * pulso(8.2 + i * 0.35) };
       } else o = id;
   }
   o = { ...id, ...o };
@@ -279,5 +281,71 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   ctx.fillStyle = ROJO; const m = 38;
   ctx.fillRect(0, 0, DW, m); ctx.fillRect(0, F.h - m, DW, m);
   ctx.fillRect(0, 0, m, F.h); ctx.fillRect(DW - m, 0, m, F.h);
+  ctx.restore();
+
+  if (t != null && t >= CIERRE) dibujarCierre(ctx, t, F, k);
+}
+
+// ---------- cierre del video: fondo azul, leyenda, logo y "La mejor forma de cruzar" ----------
+export const CIERRE = 10.6;           // segundo en que empieza la cortina azul
+const AZUL_MARCA = '#0158A1';
+const LEYENDA = ['Encontrá esta y más ofertas', 'en el Free Shop'];
+function dibujarCierre(ctx, t, F, k) {
+  const P = (ini, dur) => clamp((t - ini) / dur);
+  const H = F.h, cy = H / 2;
+  ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
+
+  // cortina: franja roja que barre y deja el azul detrás (inclinada como las franjas de la gráfica)
+  const p = P(CIERRE, 0.75), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const inc = 900, x = -inc - 400 + e * (DW + 2 * inc + 400);
+  const banda = (x0, color) => { ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(x0 + inc, 0); ctx.lineTo(x0, H); ctx.lineTo(-10, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
+  banda(x + 260, ROJO);
+  banda(x, AZUL_MARCA);
+
+  const blanco = '#fff';
+  const aparece = (ini, dur, fn, dy = 120) => {
+    const q = easeOut(P(ini, dur)); if (q <= 0) return;
+    ctx.save(); ctx.globalAlpha = q; ctx.translate(0, (1 - q) * dy); fn(q); ctx.restore();
+  };
+
+  // leyenda
+  aparece(11.35, 0.7, () => {
+    ctx.fillStyle = blanco; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = fuente(500, 250); ctx.fillText(LEYENDA[0], DW / 2, cy - 820);
+    ctx.font = fuente(800, 250); ctx.fillText(LEYENDA[1], DW / 2, cy - 500);
+  });
+
+  // fila: logo | línea | La mejor forma de / cruzar
+  const logoH = 640, logoW = logoH * R.logoBlanco.width / R.logoBlanco.height;
+  ctx.font = fuente(500, 260); const w1 = ctx.measureText('La mejor forma de').width;
+  // Fantasie tiene letras chicas para su tamaño: la escalo para que "cruzar" mida lo mismo que la primera línea
+  ctx.font = '640px Fantasie'; const cruzPx = 640 * w1 / ctx.measureText('cruzar').width;
+  ctx.font = `${cruzPx}px Fantasie`; const w2 = ctx.measureText('cruzar').width;
+  const tagW = Math.max(w1, w2), sep = 260;
+  const total = logoW + sep * 2 + tagW, x0 = (DW - total) / 2, filaY = cy + 380;
+
+  aparece(11.8, 0.8, q => {
+    const s = 0.85 + 0.15 * q;
+    ctx.translate(x0 + logoW / 2, filaY); ctx.scale(s, s);
+    ctx.drawImage(R.logoBlanco, -logoW / 2, -logoH / 2, logoW, logoH);
+  }, 0);
+  const lx = x0 + logoW + sep;
+  const ql = easeOut(P(12.1, 0.6));
+  if (ql > 0) { ctx.fillStyle = blanco; ctx.fillRect(lx - 4, filaY - 380 * ql, 8, 760 * ql); }
+  const tx = lx + sep;
+  aparece(12.25, 0.7, () => {
+    ctx.fillStyle = blanco; ctx.textAlign = 'left'; ctx.font = fuente(500, 260);
+    ctx.fillText('La mejor forma de', tx, filaY - 230);
+  }, 0);
+  // "cruzar" se escribe de izquierda a derecha
+  const qc = P(12.6, 1.1);
+  if (qc > 0) {
+    const cx0 = tx + (tagW - w2) / 2;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cx0 - 100, filaY - 300, (w2 + 250) * easeOut(qc), 1100); ctx.clip();
+    ctx.fillStyle = blanco; ctx.textAlign = 'left'; ctx.font = `${cruzPx}px Fantasie`;
+    ctx.fillText('cruzar', cx0, filaY + 330);
+    ctx.restore();
+  }
   ctx.restore();
 }
