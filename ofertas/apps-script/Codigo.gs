@@ -13,8 +13,8 @@
 const CARPETA_ID = 'PEGAR_ACA_EL_ID_DE_LA_CARPETA';
 // Mail de quien sube los contenidos a las pantallas (se pueden poner varios separados por coma)
 const MAIL_DESTINO = 'adrian@ejemplo.com';
-// Clave que hay que cargar en la página para poder enviar
-const CLAVE = 'cambiar-esta-clave';
+// Clave opcional. Vacía ('') = no se pide: alcanza con iniciar sesión con una cuenta de Google
+const CLAVE = '';
 
 // Páginas que pueden mandar videos
 const ORIGENES = ['https://coex-freeshop.github.io', 'http://localhost:8765'];
@@ -97,7 +97,7 @@ function terminar(clave, id, meta) {
 
 // ---------- auxiliares ----------
 function revisarClave(clave) {
-  if (clave !== CLAVE) throw new Error('Clave incorrecta');
+  if (CLAVE && clave !== CLAVE) throw new Error('Clave incorrecta');
 }
 function carpetaTemporal() {
   const c = DriveApp.getFolderById(CARPETA_ID);

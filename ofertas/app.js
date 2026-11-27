@@ -29,7 +29,10 @@ function guardarFoto() {
   try { if (producto) localStorage.setItem(FOTO_LS, producto.toDataURL('image/png')); else localStorage.removeItem(FOTO_LS); }
   catch (_) { try { localStorage.setItem(FOTO_LS, producto.toDataURL('image/webp', 0.9)); } catch (__) { localStorage.removeItem(FOTO_LS); } }
 }
-function conf() { try { return { url: CONFIG.SCRIPT_URL, clave: '', ...JSON.parse(localStorage.getItem(CONF_LS) || '{}') }; } catch (_) { return { url: CONFIG.SCRIPT_URL, clave: '' }; } }
+function conf() {
+  let g = {}; try { g = JSON.parse(localStorage.getItem(CONF_LS) || '{}'); } catch (_) { }
+  return { url: CONFIG.SCRIPT_URL || g.url || '', clave: g.clave || '' };
+}
 
 // ---------- dibujo ----------
 let pedido = false;
@@ -325,6 +328,8 @@ $('#b-reset').onclick = async () => {
     const f = localStorage.getItem(FOTO_LS);
     producto = marcar(f ? await blobAImagen(await (await fetch(f)).blob()) : await ejemploProducto());
     const c = conf(); $('#c-url').value = c.url || ''; $('#c-clave').value = c.clave || '';
+    // Con la dirección ya cargada en config.js no hace falta configurar nada: sólo iniciar sesión con Google al enviar
+    if (CONFIG.SCRIPT_URL) document.querySelector('details').hidden = true;
     volcarFormulario(); redibujar(); miniaturas();
     estado('Listo', 'ok');
   } catch (err) { console.error(err); estado('No se pudieron cargar los recursos de la plantilla.', 'error'); }

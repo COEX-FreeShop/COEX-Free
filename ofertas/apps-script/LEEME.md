@@ -14,7 +14,7 @@ Google que pide **iniciar sesión con una cuenta de Google**, sube el video y se
 ## 2. Crear el script
 1. Entrá a <https://script.google.com> → **Nuevo proyecto**.
 2. Borrá lo que trae y pegá todo el contenido de [`Codigo.gs`](Codigo.gs).
-3. Arriba de todo completá `CARPETA_ID`, `MAIL_DESTINO` (para probar, el tuyo) y `CLAVE` (inventala).
+3. Arriba de todo completá `CARPETA_ID` y `MAIL_DESTINO` (para probar, el tuyo). `CLAVE` puede quedar vacía: alcanza con iniciar sesión con Google.
 4. Guardá (💾). En el menú de funciones elegí **probar** (no `doGet`) → **Ejecutar** y aceptá los permisos.
    En el registro tiene que aparecer `Carpeta: …`.
 
