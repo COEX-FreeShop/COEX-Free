@@ -269,6 +269,7 @@ $('#b-enviar').onclick = () => intentar(async () => {
   const c = conf();
   if (!c.url) faltaConfig();
   if (!videoBlob) throw new Error('Primero generá el video.');
+  const fechas = revisarFechas();
   const w = abrirPuente(c.url); // se abre ya, dentro del clic, para que el navegador no la bloquee
   const b = $('#b-enviar'); b.disabled = true;
   $('#v-estado').textContent = 'Se abrió una ventana de Google: si te lo pide, iniciá sesión. Subiendo…'; $('#v-estado').className = 'estado';
@@ -282,17 +283,39 @@ $('#b-enviar').onclick = () => intentar(async () => {
           nombre: $('#b-bajar').download, mime: videoBlob.type,
           miniatura: renderFijo('pantalla', 1280).toDataURL('image/jpeg', 0.85).split(',')[1],
           titulo: [D.titulo, D.sub].filter(Boolean).join(' — '), detalle: resumenPrecios(),
+          publicacion: fechas.pub, baja: fechas.baja, observaciones: $('#f-obs').value.trim(),
         },
       };
     })();
     const j = await hablarConPuente(w, armar);
     $('#v-estado').innerHTML = `Enviado ✓ — <a href="${esc(j.url)}" target="_blank" rel="noopener">ver en Drive</a>`;
     $('#v-estado').className = 'estado ok';
+    estado('Video enviado ✓', 'ok');
   } catch (err) {
     $('#v-estado').textContent = 'No se envió: ' + err.message; $('#v-estado').className = 'estado error';
     throw err;
   } finally { b.disabled = false; }
 });
+// ---------- fechas en pantallas ----------
+const fmtFecha = iso => iso ? iso.split('-').reverse().join('/') : '';
+function revisarFechas() {
+  const p = $('#f-pub'), b = $('#f-baja');
+  p.classList.toggle('falta', !p.value); b.classList.toggle('falta', !b.value);
+  const error = m => { $('#v-estado').textContent = m; $('#v-estado').className = 'estado error'; (p.value ? b : p).focus(); throw new Error(m); };
+  if (!p.value || !b.value) error('Completá la fecha de publicación y la fecha de baja.');
+  if (b.value < p.value) { b.classList.add('falta'); error('La fecha de baja no puede ser anterior a la de publicación.'); }
+  return { pub: fmtFecha(p.value), baja: fmtFecha(b.value) };
+}
+['#f-pub', '#f-baja'].forEach(sel => $(sel).addEventListener('change', e => {
+  e.target.classList.remove('falta');
+  D.publicacion = $('#f-pub').value; D.baja = $('#f-baja').value;
+  if (D.baja && D.publicacion && D.baja < D.publicacion) $('#f-baja').classList.add('falta');
+  $('#f-baja').min = D.publicacion || '';
+  guardar();
+}));
+
+$('#f-obs').addEventListener('input', e => { D.observaciones = e.target.value; guardar(); });
+
 function resumenPrecios() {
   const m = D.moneda;
   if (D.plantilla === 'cantidad') return `${D.rotUnidad} ${m} ${D.unidad} · ` + D.promos.filter(p => p.q || p.p).map(p => `${p.q}x ${m} ${p.p}`).join(' · ');
@@ -331,6 +354,11 @@ $('#b-reset').onclick = async () => {
     // Con la dirección ya cargada en config.js no hace falta configurar nada: sólo iniciar sesión con Google al enviar
     if (CONFIG.SCRIPT_URL) document.querySelector('details').hidden = true;
     volcarFormulario(); redibujar(); miniaturas();
+    const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    $('#f-pub').value = D.publicacion && D.publicacion >= hoy ? D.publicacion : hoy;
+    $('#f-baja').value = D.baja && D.baja >= $('#f-pub').value ? D.baja : '';
+    $('#f-baja').min = $('#f-pub').value;
+    $('#f-obs').value = D.observaciones || '';
     estado('Listo', 'ok');
   } catch (err) { console.error(err); estado('No se pudieron cargar los recursos de la plantilla.', 'error'); }
 })();

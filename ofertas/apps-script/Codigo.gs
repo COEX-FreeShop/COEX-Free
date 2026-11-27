@@ -65,7 +65,10 @@ function terminar(clave, id, meta) {
   const nombre = String(meta.nombre || 'oferta.mp4').replace(/[\\/:*?"<>|]/g, '-');
   const video = Utilities.newBlob(Utilities.base64Decode(b64), meta.mime || 'video/mp4', nombre);
   const archivo = carpeta.createFile(video);
-  archivo.setDescription((meta.titulo || '') + '\n' + (meta.detalle || ''));
+  const pub = meta.publicacion || '-', baja = meta.baja || '-';
+  const obs = String(meta.observaciones || '').trim();
+  archivo.setDescription((meta.titulo || '') + '\n' + (meta.detalle || '') + '\nPublicar: ' + pub + ' · Dar de baja: ' + baja +
+    (obs ? '\nObservaciones: ' + obs : ''));
 
   const mb = video.getBytes().length / 1048576;
   const adjuntos = mb <= ADJUNTAR_HASTA_MB ? [video] : [];
@@ -78,10 +81,17 @@ function terminar(clave, id, meta) {
   const titulo = meta.titulo || nombre;
   MailApp.sendEmail({
     to: MAIL_DESTINO,
-    subject: 'Nuevo video de oferta para pantallas: ' + titulo,
+    subject: 'Nuevo video de oferta para pantallas: ' + titulo + ' (del ' + pub + ' al ' + baja + ')',
     htmlBody:
       '<div style="font-family:Arial,sans-serif;color:#1d2b3d">' +
       '<p>Hola, hay un video nuevo para subir a las pantallas.</p>' +
+      '<table style="border-collapse:collapse;margin:10px 0"><tr>' +
+      '<td style="background:#e8f0fa;border-left:4px solid #0158A1;padding:10px 16px"><span style="color:#5d6b7e;font-size:12px">FECHA DE PUBLICACIÓN</span><br>' +
+      '<b style="font-size:20px;color:#0158A1">' + escapar(pub) + '</b></td><td style="width:10px"></td>' +
+      '<td style="background:#fbeaea;border-left:4px solid #C53030;padding:10px 16px"><span style="color:#5d6b7e;font-size:12px">FECHA DE BAJA</span><br>' +
+      '<b style="font-size:20px;color:#C53030">' + escapar(baja) + '</b></td></tr></table>' +
+      (obs ? '<div style="background:#fff8db;border-left:4px solid #e0a800;padding:10px 16px;margin:10px 0">' +
+        '<span style="color:#5d6b7e;font-size:12px">OBSERVACIONES</span><br><b>' + escapar(obs).replace(/\n/g, '<br>') + '</b></div>' : '') +
       '<p><b>' + escapar(titulo) + '</b><br>' + escapar(meta.detalle || '') + '</p>' + img +
       '<p>Video 16:9 · 15 segundos · ' + mb.toFixed(1) + ' MB' + (adjuntos.length ? ' (va adjunto)' : '') + '</p>' +
       '<p><a href="' + archivo.getUrl() + '">Abrir el video en Drive</a> · ' +

@@ -50,6 +50,10 @@
   .campo { display:block; margin:8px 0; }
   .campo > span { display:block; font-size:12px; font-weight:700; color:var(--suave); margin-bottom:3px; }
   input[type=text], input[type=url], input[type=password], input[type=email] { width:100%; font:inherit; font-size:16px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; background:#fff; }
+  input[type=date] { width:100%; font:inherit; font-size:15px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:8px 8px; background:#fff; }
+  textarea { width:100%; font:inherit; font-size:15px; color:var(--tinta); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; resize:vertical; }
+  textarea:focus { border-color:var(--azul); outline:0; box-shadow:0 0 0 3px rgba(50,90,157,.15); }
+  input[type=date]:invalid, input.falta { border-color:var(--rojo); }
   input[type=text]:focus, input[type=url]:focus { border-color:var(--azul); outline:0; box-shadow:0 0 0 3px rgba(50,90,157,.15); }
   .dos { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
   .tres { display:grid; grid-template-columns:70px 1fr 1fr; gap:0 10px; }
@@ -217,9 +221,18 @@
         </div>
         <div class="barra-prog" id="prog" hidden><i></i></div>
         <video id="video" controls playsinline loop muted hidden></video>
-        <div class="botonera" id="v-acciones" hidden style="margin-top:10px">
+        <div id="v-acciones" hidden style="margin-top:10px">
+          <p class="sub-tit" style="margin-top:4px">¿Cuándo va en pantallas?</p>
+          <div class="dos">
+            <label class="campo"><span>Fecha de publicación</span><input type="date" id="f-pub"></label>
+            <label class="campo"><span>Fecha de baja</span><input type="date" id="f-baja"></label>
+          </div>
+          <label class="campo"><span>Observaciones para Adrian (opcional)</span>
+            <textarea id="f-obs" rows="3" maxlength="600" placeholder="Ej.: esta oferta sólo sale los fines de semana en el ATE"></textarea></label>
+          <div class="botonera">
           <a class="btn sec" id="b-bajar" download>Descargar MP4</a>
           <button class="btn azul" id="b-enviar" type="button">Enviar a Adrian (Drive)</button>
+          </div>
         </div>
         <span class="estado" id="v-estado" aria-live="polite"></span>
       </section>
