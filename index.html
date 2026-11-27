@@ -30,8 +30,25 @@
   .btn:hover { filter:brightness(1.07); } .btn:focus-visible { outline:3px solid var(--azul); outline-offset:2px; }
   .btn[disabled] { opacity:.55; cursor:default; }
 
-  .escenario { padding:20px 16px 40px; }
+  .escenario { padding:20px 16px 40px; max-width:1240px; margin:0 auto; display:grid; grid-template-columns:320px minmax(0,1fr); gap:20px; align-items:start; }
+  @media (max-width:860px) { .escenario { grid-template-columns:minmax(0,1fr); } }
+  .col-hoja { min-width:0; }
   .marco { margin:0 auto; position:relative; max-width:100%; }
+
+  /* ---------- panel de precios ---------- */
+  .panel { background:#fff; border-radius:12px; padding:16px; box-shadow:0 2px 10px rgba(20,40,70,.08); }
+  @media (min-width:861px) { .panel { position:sticky; top:76px; max-height:calc(100vh - 92px); overflow:auto; } }
+  .panel h2 { margin:0 0 4px; font-size:16px; color:var(--azul); }
+  .panel .nota { margin:0 0 12px; font-size:12px; color:var(--suave); line-height:1.4; }
+  .grupo { margin-top:14px; }
+  .grupo h4 { margin:0 0 6px; font-size:11px; letter-spacing:1px; color:var(--rojo); }
+  .campo { display:flex; align-items:center; gap:8px; padding:4px 0; }
+  .campo label { flex:1; font-size:14px; color:var(--tinta); }
+  .entrada { display:flex; align-items:center; border:1.5px solid #c5d0de; border-radius:8px; overflow:hidden; background:#fff; }
+  .entrada:focus-within { border-color:var(--azul); box-shadow:0 0 0 3px rgba(11,79,156,.15); }
+  .entrada span { padding:0 6px 0 10px; font-size:13px; font-weight:700; color:var(--suave); }
+  .entrada input { width:72px; border:0; outline:0; font:inherit; font-size:16px; font-weight:700; color:var(--azul); padding:8px 8px 8px 0; background:transparent; }
+  .restablecer { margin-top:14px; background:none; border:0; padding:0; font:inherit; font-size:12px; color:var(--azul); text-decoration:underline; cursor:pointer; }
   .marco > .hoja { position:absolute; top:0; left:0; transform-origin:0 0; box-shadow:0 6px 24px rgba(20,40,70,.18); }
 
   /* ---------- hoja A4 ---------- */
@@ -66,8 +83,8 @@
   @page { size:A4; margin:0; }
   @media print {
     html, body { background:#fff; }
-    .barra, .ayuda { display:none !important; }
-    .escenario { padding:0; }
+    .barra, .ayuda, .panel { display:none !important; }
+    .escenario { padding:0; display:block; max-width:none; }
     .marco { width:auto !important; height:auto !important; }
     .marco > .hoja { position:static; transform:none !important; box-shadow:none; }
     * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -79,7 +96,7 @@
 <div class="barra">
   <div class="barra-in">
     <h1>Lista de precios · Cafetería a bordo
-      <small>Los precios se actualizan desde la planilla de precios.</small>
+      <small>Escribí los precios y después imprimí o descargá el PDF.</small>
     </h1>
     <span class="estado" id="estado" aria-live="polite">Cargando precios…</span>
     <button class="btn sec" id="imprimir" type="button">Imprimir</button>
@@ -88,6 +105,13 @@
 </div>
 
 <div class="escenario">
+  <aside class="panel" aria-labelledby="panel-tit">
+    <h2 id="panel-tit">Precios (u$s)</h2>
+    <p class="nota">Cambiá un número y la hoja se actualiza al instante. Los precios quedan guardados en este dispositivo para la próxima vez.</p>
+    <div id="campos"></div>
+    <button class="restablecer" id="restablecer" type="button">Volver a los precios originales</button>
+  </aside>
+  <div class="col-hoja">
   <div class="marco" id="marco">
     <div class="hoja" id="hoja">
       <header>
@@ -143,6 +167,7 @@
     </div>
   </div>
   <p class="ayuda">Para imprimir: botón <b>Imprimir</b>, tamaño A4, márgenes "Ninguno". Para guardar el archivo: <b>Descargar PDF</b>.</p>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -187,27 +212,73 @@
     return filas;
   }
 
-  async function cargar() {
+  // ---- productos del panel ----
+  const GRUPOS = [
+    ['BEBIDAS', [['agua','Agua'],['gaseosas','Gaseosas'],['corona','Cerveza Corona'],['jugos','Jugos'],['cindor','Cindor']]],
+    ['COMIDA', [['miga','Sándwich de miga'],['pebete','Pebete'],['wrap','Wrap'],['ensalada','Ensalada']]],
+    ['OTROS', [['yogur_frutas','Yogur con frutas'],['yogur_cereales','Yogur con cereales'],['yogurisimo','Yogurísimo'],['ensalada_frutas','Ensalada de frutas']]],
+    ['PROMOCIONES', [['duo_miga','Sándwich de miga + bebida'],['duo_pebete','Pebete + bebida'],['duo_wrap','Wrap + bebida'],['duo_ensalada','Ensalada + bebida']]],
+  ];
+  const CLAVE = 'coex-precios-v1';
+  let base = { agua:'4', gaseosas:'4', corona:'4' };   // precios originales (se actualizan desde la planilla)
+  let propios = {};                                     // lo que escribió esta persona
+  try { propios = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) {}
+
+  const contCampos = document.getElementById('campos');
+  const inputs = {};
+  GRUPOS.forEach(([titulo, items]) => {
+    const g = document.createElement('div'); g.className = 'grupo';
+    const h = document.createElement('h4'); h.textContent = titulo; g.appendChild(h);
+    items.forEach(([k, nombre]) => {
+      const fila = document.createElement('div'); fila.className = 'campo';
+      const lab = document.createElement('label'); lab.htmlFor = 'p-' + k; lab.textContent = nombre;
+      const caja = document.createElement('div'); caja.className = 'entrada';
+      const pre = document.createElement('span'); pre.textContent = 'u$s';
+      const inp = document.createElement('input');
+      inp.id = 'p-' + k; inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off'; inp.maxLength = 8;
+      inp.addEventListener('input', () => {
+        propios[k] = inp.value.trim();
+        try { localStorage.setItem(CLAVE, JSON.stringify(propios)); } catch (e) {}
+        pintar();
+      });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+      inputs[k] = inp;
+      caja.append(pre, inp); fila.append(lab, caja); g.appendChild(fila);
+    });
+    contCampos.appendChild(g);
+  });
+
+  function valor(k) { return (k in propios) ? propios[k] : (base[k] || ''); }
+  function pintar() {
+    document.querySelectorAll('[data-f]').forEach(el => { el.textContent = valor(el.dataset.f); });
+    Object.keys(inputs).forEach(k => { if (document.activeElement !== inputs[k]) inputs[k].value = valor(k); });
+  }
+  pintar();
+
+  document.getElementById('restablecer').addEventListener('click', () => {
+    propios = {};
+    try { localStorage.removeItem(CLAVE); } catch (e) {}
+    pintar(); setEstado('Precios originales restablecidos', 'ok');
+  });
+
+  // precios originales desde la planilla (si no carga, quedan los de arriba)
+  (async function cargarBase() {
     const url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&sheet=' +
       encodeURIComponent(SHEET_TAB) + '&t=' + Date.now();
     try {
       const r = await fetch(url, { cache: 'no-store' });
-      if (!r.ok) throw new Error('http ' + r.status);
+      if (!r.ok) return;
       const filas = parseCSV(await r.text());
       const cab = filas[0].map(s => s.toLowerCase());
       const iP = cab.findIndex(s => s.startsWith('precio'));
       const iC = cab.findIndex(s => s.startsWith('código') || s.startsWith('codigo'));
-      if (iP < 0 || iC < 0) throw new Error('columnas');
-      const precios = {};
-      filas.slice(1).forEach(f => { const k = (f[iC] || '').trim(); if (k) precios[k] = (f[iP] || '').trim(); });
-      document.querySelectorAll('[data-f]').forEach(el => { el.textContent = precios[el.dataset.f] || ''; });
-      const h = new Date();
-      setEstado('Precios actualizados ' + h.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'ok');
-    } catch (e) {
-      setEstado('No se pudieron cargar los precios. Revisá la conexión y recargá la página.', 'error');
-    }
-  }
-  cargar();
+      if (iP < 0 || iC < 0) return;
+      const b = {};
+      filas.slice(1).forEach(f => { const k = (f[iC] || '').trim(); if (k) b[k] = (f[iP] || '').trim(); });
+      base = b; pintar();
+    } catch (e) {}
+  })();
+  setEstado('');
 
   document.getElementById('imprimir').addEventListener('click', () => window.print());
 
