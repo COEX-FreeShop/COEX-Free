@@ -241,11 +241,23 @@ $('#b-enviar').onclick = () => intentar(async () => {
       titulo: [D.titulo, D.sub].filter(Boolean).join(' — '),
       detalle: resumenPrecios(),
     };
-    const r = await fetch(c.url, { method: 'POST', body: JSON.stringify(cuerpo) }); // text/plain: sin "preflight" CORS
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.error || 'El Apps Script respondió con un error.');
+    $('#v-estado').textContent = `Subiendo a Drive… (${(videoBlob.size / 1048576).toFixed(0)} MB, puede tardar 1–2 minutos)`;
+    let j;
+    try {
+      const r = await fetch(c.url, { method: 'POST', body: JSON.stringify(cuerpo) }); // text/plain: sin "preflight" CORS
+      const txt = await r.text();
+      try { j = JSON.parse(txt); }
+      catch (_) { throw new Error('El Apps Script no respondió bien. Revisá que la implementación tenga acceso "Cualquier persona" y que sea la versión nueva.'); }
+    } catch (err) {
+      if (err instanceof TypeError) throw new Error('No se pudo conectar con el Apps Script. Revisá la dirección /exec y que el acceso sea "Cualquier persona".');
+      throw err;
+    }
+    if (!j.ok) throw new Error('Apps Script: ' + (j.error || 'error desconocido'));
     $('#v-estado').innerHTML = `Enviado ✓ — <a href="${esc(j.url)}" target="_blank" rel="noopener">ver en Drive</a>`;
     $('#v-estado').className = 'estado ok';
+  } catch (err) {
+    $('#v-estado').textContent = 'No se envió: ' + err.message; $('#v-estado').className = 'estado error';
+    throw err;
   } finally { b.disabled = false; }
 });
 function resumenPrecios() {
