@@ -292,7 +292,7 @@ const AZUL_MARCA = '#0158A1';
 const LEYENDA = ['Encontrá esta y más ofertas', 'en el Free Shop'];
 function dibujarCierre(ctx, t, F, k) {
   const P = (ini, dur) => clamp((t - ini) / dur);
-  const H = F.h, cy = H / 2 - 20;
+  const H = F.h, cy = H / 2 - 90;
   ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
 
   // cortina: franja roja que barre y deja el azul detrás (inclinada como las franjas de la gráfica)
@@ -316,7 +316,7 @@ function dibujarCierre(ctx, t, F, k) {
   });
 
   // logo centrado y debajo "La mejor forma de cruzar" en una línea, centrada
-  const logoH = 470, logoW = logoH * R.logoBlanco.width / R.logoBlanco.height, logoY = cy + 170;
+  const logoH = 620, logoW = logoH * R.logoBlanco.width / R.logoBlanco.height, logoY = cy + 170;
   aparece(11.8, 0.8, q => {
     const s = 0.85 + 0.15 * q;
     ctx.translate(DW / 2, logoY); ctx.scale(s, s);
