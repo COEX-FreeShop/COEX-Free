@@ -292,7 +292,7 @@ const AZUL_MARCA = '#0158A1';
 const LEYENDA = ['Encontrá esta y más ofertas', 'en el Free Shop'];
 function dibujarCierre(ctx, t, F, k) {
   const P = (ini, dur) => clamp((t - ini) / dur);
-  const H = F.h, cy = H / 2;
+  const H = F.h, cy = H / 2 + 110;
   ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
 
   // cortina: franja roja que barre y deja el azul detrás (inclinada como las franjas de la gráfica)
@@ -315,36 +315,34 @@ function dibujarCierre(ctx, t, F, k) {
     ctx.font = fuente(800, 250); ctx.fillText(LEYENDA[1], DW / 2, cy - 500);
   });
 
-  // fila: logo | línea | La mejor forma de / cruzar
-  const logoH = 640, logoW = logoH * R.logoBlanco.width / R.logoBlanco.height;
-  ctx.font = fuente(500, 260); const w1 = ctx.measureText('La mejor forma de').width;
-  // Fantasie tiene letras chicas para su tamaño: la escalo para que "cruzar" mida lo mismo que la primera línea
-  ctx.font = '640px Fantasie'; const cruzPx = 640 * w1 / ctx.measureText('cruzar').width;
-  ctx.font = `${cruzPx}px Fantasie`; const w2 = ctx.measureText('cruzar').width;
-  const tagW = Math.max(w1, w2), sep = 260;
-  const total = logoW + sep * 2 + tagW, x0 = (DW - total) / 2, filaY = cy + 380;
-
+  // logo centrado y debajo "La mejor forma de cruzar" en una línea, centrada
+  const logoH = 470, logoW = logoH * R.logoBlanco.width / R.logoBlanco.height, logoY = cy + 170;
   aparece(11.8, 0.8, q => {
     const s = 0.85 + 0.15 * q;
-    ctx.translate(x0 + logoW / 2, filaY); ctx.scale(s, s);
+    ctx.translate(DW / 2, logoY); ctx.scale(s, s);
     ctx.drawImage(R.logoBlanco, -logoW / 2, -logoH / 2, logoW, logoH);
   }, 0);
-  const lx = x0 + logoW + sep;
-  const ql = easeOut(P(12.1, 0.6));
-  if (ql > 0) { ctx.fillStyle = blanco; ctx.fillRect(lx - 4, filaY - 380 * ql, 8, 760 * ql); }
-  const tx = lx + sep;
+
+  const tagPx = 200, tagY = logoY + logoH / 2 + 430;
+  const t1 = "La mejor forma de ";
+  ctx.font = fuente(500, tagPx); const w1 = ctx.measureText(t1).width;
+  const xh = ctx.measureText("a").actualBoundingBoxAscent; // altura de las minúsculas de Montserrat
+  // Fantasie tiene letras chicas para su tamaño: la escalo para que "cruzar" se vea del mismo tamaño que el resto
+  ctx.font = "400px Fantasie"; const cruzPx = 400 * (xh * 1.75) / ctx.measureText("a").actualBoundingBoxAscent;
+  ctx.font = `${cruzPx}px Fantasie`; const w2 = ctx.measureText("cruzar").width;
+  const tx = (DW - w1 - w2 - 40) / 2;
   aparece(12.25, 0.7, () => {
-    ctx.fillStyle = blanco; ctx.textAlign = 'left'; ctx.font = fuente(500, 260);
-    ctx.fillText('La mejor forma de', tx, filaY - 230);
+    ctx.fillStyle = blanco; ctx.textAlign = "left"; ctx.font = fuente(500, tagPx);
+    ctx.fillText(t1, tx, tagY);
   }, 0);
   // "cruzar" se escribe de izquierda a derecha
-  const qc = P(12.6, 1.1);
+  const qc = P(12.7, 1.0);
   if (qc > 0) {
-    const cx0 = tx + (tagW - w2) / 2;
+    const cx0 = tx + w1 + 40;
     ctx.save();
-    ctx.beginPath(); ctx.rect(cx0 - 100, filaY - 300, (w2 + 250) * easeOut(qc), 1100); ctx.clip();
-    ctx.fillStyle = blanco; ctx.textAlign = 'left'; ctx.font = `${cruzPx}px Fantasie`;
-    ctx.fillText('cruzar', cx0, filaY + 330);
+    ctx.beginPath(); ctx.rect(cx0 - 60, tagY - cruzPx, (w2 + 160) * easeOut(qc), cruzPx * 2); ctx.clip();
+    ctx.fillStyle = blanco; ctx.textAlign = "left"; ctx.font = `${cruzPx}px Fantasie`;
+    ctx.fillText("cruzar", cx0, tagY);
     ctx.restore();
   }
   ctx.restore();
