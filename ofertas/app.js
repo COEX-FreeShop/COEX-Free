@@ -1,0 +1,288 @@
+import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS } from './render.js';
+import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
+import { generarVideo } from './video.js';
+import { CONFIG } from './config.js';
+
+const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
+const CLAVE_LS = 'coex-ofertas-v1', FOTO_LS = 'coex-ofertas-foto-v1', CONF_LS = 'coex-ofertas-conf-v1';
+const $ = s => document.querySelector(s);
+
+const INICIAL = {
+  plantilla: 'antes', titulo: 'Buffalo Trace', sub: 'Bourbon 1L', moneda: 'U$S',
+  antes: '34', oferta: '28', rotAntes: 'Antes', rotOferta: 'Oferta',
+  rotUnidad: 'Unidad', unidad: '8',
+  promos: [{ q: '2', p: '12' }, { q: '3', p: '18' }, { q: '4', p: '20' }, { q: '', p: '' }],
+  foto: { zoom: 1, dx: 0, dy: 0 }, modoFondo: 'ia',
+};
+let D = structuredClone(INICIAL);
+let producto = null;     // canvas recortado y sin fondo
+let fuente = null;       // imagen original (para volver a procesar con otro modo de fondo)
+let vistaFmt = 'pantalla';
+let videoBlob = null;
+
+function estado(txt, tipo = '') { const e = $('#estado'); e.textContent = txt; e.className = 'estado ' + tipo; }
+function ocupado(txt) { const o = $('#ocupado'); o.hidden = !txt; o.textContent = txt || ''; }
+
+// ---------- guardar en el dispositivo ----------
+function guardar() { try { localStorage.setItem(CLAVE_LS, JSON.stringify(D)); } catch (_) { } }
+function guardarFoto() {
+  try { if (producto) localStorage.setItem(FOTO_LS, producto.toDataURL('image/png')); else localStorage.removeItem(FOTO_LS); }
+  catch (_) { try { localStorage.setItem(FOTO_LS, producto.toDataURL('image/webp', 0.9)); } catch (__) { localStorage.removeItem(FOTO_LS); } }
+}
+function conf() { try { return { url: CONFIG.SCRIPT_URL, clave: '', ...JSON.parse(localStorage.getItem(CONF_LS) || '{}') }; } catch (_) { return { url: CONFIG.SCRIPT_URL, clave: '' }; } }
+
+// ---------- dibujo ----------
+let pedido = false;
+function redibujar() {
+  if (pedido) return; pedido = true;
+  requestAnimationFrame(() => {
+    pedido = false;
+    const cv = $('#vista'); const F = FORMATOS[vistaFmt];
+    const w = 1600, h = Math.round(w * F.h / DW);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    dibujar(cv.getContext('2d'), D, vistaFmt, null, producto);
+  });
+}
+function miniaturas() {
+  document.querySelectorAll('canvas[data-mini]').forEach(c => dibujar(c.getContext('2d'), { ...D, plantilla: c.dataset.mini }, 'pantalla', null, producto));
+}
+function renderFijo(formato, ancho) {
+  const c = document.createElement('canvas'); c.width = ancho; c.height = Math.round(ancho * FORMATOS[formato].h / DW);
+  dibujar(c.getContext('2d'), D, formato, null, producto); return c;
+}
+
+// ---------- formulario ----------
+function mostrarSegunPlantilla() {
+  document.querySelectorAll('[data-solo]').forEach(el => { el.hidden = !el.dataset.solo.split(' ').includes(D.plantilla); });
+}
+function volcarFormulario() {
+  document.querySelectorAll('[data-k]').forEach(i => { i.value = D[i.dataset.k] ?? ''; });
+  document.querySelector(`input[name=plantilla][value=${D.plantilla}]`).checked = true;
+  document.querySelector(`input[name=fondo][value=${D.modoFondo}]`).checked = true;
+  $('#promos').innerHTML = '';
+  D.promos.forEach((p, i) => {
+    const f = document.createElement('div'); f.className = 'promo-fila';
+    f.innerHTML = `<input type="text" aria-label="Cantidad promoción ${i + 1}" placeholder="ej. 2" value="${esc(p.q)}" data-pi="${i}" data-pk="q">
+                   <input type="text" aria-label="Precio promoción ${i + 1}" placeholder="ej. 12" inputmode="decimal" value="${esc(p.p)}" data-pi="${i}" data-pk="p">`;
+    $('#promos').append(f);
+  });
+  $('#f-zoom').value = Math.round((D.foto.zoom || 1) * 100); $('#f-dx').value = D.foto.dx || 0; $('#f-dy').value = D.foto.dy || 0;
+  notaFondo(); mostrarSegunPlantilla();
+}
+const esc = s => (s ?? '').toString().replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function notaFondo() {
+  $('#nota-fondo').textContent = {
+    ia: 'Recorta el producto de cualquier fondo. La primera vez tarda un poco más (descarga el recortador, ~40 MB).',
+    liso: 'Instantáneo. Ideal para fotos de producto sobre fondo blanco o de un solo color.',
+    no: 'Usa la imagen tal cual (para PNG que ya vienen sin fondo).',
+  }[D.modoFondo];
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.k) { D[t.dataset.k] = t.value; }
+  else if (t.dataset.pi) { D.promos[+t.dataset.pi][t.dataset.pk] = t.value; }
+  else if (t.name === 'plantilla') { D.plantilla = t.value; mostrarSegunPlantilla(); }
+  else if (t.id === 'f-zoom') D.foto.zoom = t.value / 100;
+  else if (t.id === 'f-dx') D.foto.dx = +t.value;
+  else if (t.id === 'f-dy') D.foto.dy = +t.value;
+  else return;
+  invalidarVideo(); guardar(); redibujar();
+  if (t.dataset.k === 'titulo' || t.dataset.k === 'sub' || t.dataset.pi || t.dataset.k) miniDebounce();
+});
+let tMini; function miniDebounce() { clearTimeout(tMini); tMini = setTimeout(miniaturas, 400); }
+document.addEventListener('change', e => {
+  if (e.target.name === 'fondo') { D.modoFondo = e.target.value; notaFondo(); guardar(); if (fuente) procesar(); }
+});
+$('#b-centrar').onclick = () => { D.foto = { zoom: 1, dx: 0, dy: 0 }; volcarFormulario(); guardar(); invalidarVideo(); redibujar(); };
+
+// ---------- pestañas de vista ----------
+function verFormato(f) {
+  vistaFmt = f;
+  $('#v-pantalla').setAttribute('aria-selected', f === 'pantalla');
+  $('#v-impresion').setAttribute('aria-selected', f === 'impresion');
+  redibujar();
+}
+$('#v-pantalla').onclick = () => verFormato('pantalla');
+$('#v-impresion').onclick = () => verFormato('impresion');
+
+// ---------- foto del producto ----------
+async function usarFuente(blob) {
+  if (!blob || !blob.type.startsWith('image/')) throw new Error('Eso no es una imagen.');
+  fuente = await blobAImagen(blob);
+  await procesar();
+}
+async function procesar() {
+  if (!fuente) return;
+  try {
+    let c;
+    if (D.modoFondo === 'ia') {
+      ocupado('Quitando el fondo…');
+      c = await quitarFondoIA(fuente, txt => ocupado(txt));
+    } else if (D.modoFondo === 'liso') {
+      ocupado('Quitando el fondo…'); await new Promise(r => setTimeout(r, 30));
+      c = quitarFondoLiso(fuente);
+    } else c = aCanvas(fuente, 2000);
+    producto = recortar(c);
+    D.foto = { zoom: 1, dx: 0, dy: 0 }; volcarFormulario();
+    guardar(); guardarFoto(); invalidarVideo(); redibujar(); miniaturas();
+    estado('Foto lista ✓', 'ok');
+  } catch (err) {
+    console.error(err);
+    estado(D.modoFondo === 'ia' ? 'No se pudo recortar con IA: probá "Fondo blanco".' : 'No se pudo procesar la foto.', 'error');
+  } finally { ocupado(''); }
+}
+async function intentar(fn) { try { await fn(); } catch (err) { console.error(err); estado(err.message || 'Algo salió mal.', 'error'); ocupado(''); } }
+
+$('#b-google').onclick = () => buscarEnGoogle([D.titulo, D.sub].filter(Boolean).join(' '));
+$('#archivo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) intentar(() => usarFuente(f)); };
+$('#b-url').onclick = () => intentar(async () => {
+  const u = $('#url').value; if (!u) return;
+  ocupado('Trayendo la imagen…');
+  await usarFuente(await blobDesdeURL(u, conf().url));
+  $('#url').value = '';
+});
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') $('#b-url').click(); });
+$('#b-pegar').onclick = () => intentar(async () => {
+  if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('Este navegador no deja leer el portapapeles con el botón: usá Ctrl+V (o subí la foto).');
+  const items = await navigator.clipboard.read();
+  for (const it of items) {
+    const tipo = it.types.find(t => t.startsWith('image/'));
+    if (tipo) return usarFuente(await it.getType(tipo));
+    if (it.types.includes('text/plain')) {
+      const txt = (await (await it.getType('text/plain')).text()).trim();
+      if (/^(https?:|data:image)/.test(txt)) { ocupado('Trayendo la imagen…'); return usarFuente(await blobDesdeURL(txt, conf().url)); }
+    }
+  }
+  throw new Error('No hay ninguna imagen copiada.');
+});
+document.addEventListener('paste', e => {
+  if (e.target.matches('input[type=text], input[type=password]')) return; // pegar texto en un campo es normal
+  const items = [...(e.clipboardData?.items || [])];
+  const img = items.find(i => i.type.startsWith('image/'));
+  if (img) { e.preventDefault(); intentar(() => usarFuente(img.getAsFile())); return; }
+  const txt = e.clipboardData?.getData('text/plain')?.trim();
+  if (txt && /^(https?:|data:image)/.test(txt) && e.target.id !== 'c-url') {
+    e.preventDefault(); intentar(async () => { ocupado('Trayendo la imagen…'); await usarFuente(await blobDesdeURL(txt, conf().url)); });
+  }
+});
+const lienzo = $('#lienzo');
+['dragenter', 'dragover'].forEach(ev => lienzo.addEventListener(ev, e => { e.preventDefault(); lienzo.classList.add('soltar'); }));
+['dragleave', 'drop'].forEach(ev => lienzo.addEventListener(ev, () => lienzo.classList.remove('soltar')));
+lienzo.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+  if (f) return intentar(() => usarFuente(f));
+  const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+  if (u) intentar(async () => { ocupado('Trayendo la imagen…'); await usarFuente(await blobDesdeURL(u.split('\n')[0], conf().url)); });
+});
+
+// ---------- impresión y PDF ----------
+const nombreArchivo = ext => `oferta_${(D.titulo + ' ' + D.sub).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'producto'}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+const IMP_ANCHO = 2362; // 15 cm a 400 ppp
+
+$('#b-imprimir').onclick = async () => {
+  const img = $('#img-imp');
+  img.src = renderFijo('impresion', IMP_ANCHO).toDataURL('image/jpeg', 0.95);
+  await img.decode();
+  window.print();
+};
+$('#b-pdf').onclick = () => intentar(async () => {
+  estado('Armando el PDF…');
+  const { jsPDF } = await import(JSPDF);
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [150, 100], compress: true });
+  pdf.addImage(renderFijo('impresion', IMP_ANCHO).toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 150, 100);
+  pdf.save(nombreArchivo('pdf'));
+  estado('PDF descargado ✓', 'ok');
+});
+$('#b-jpg').onclick = () => {
+  renderFijo('pantalla', 1920).toBlob(b => descargar(b, nombreArchivo('jpg')), 'image/jpeg', 0.93);
+};
+function descargar(blob, nombre) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// ---------- video ----------
+function invalidarVideo() {
+  if (!videoBlob) return;
+  videoBlob = null; $('#v-acciones').hidden = true; $('#video').hidden = true;
+  $('#v-estado').textContent = 'Cambiaste la tarjeta: generá el video de nuevo.'; $('#v-estado').className = 'estado';
+}
+$('#b-video').onclick = () => intentar(async () => {
+  const b = $('#b-video'); b.disabled = true;
+  const prog = $('#prog'); prog.hidden = false; const barra = prog.firstElementChild;
+  $('#v-estado').textContent = 'Generando video…'; $('#v-estado').className = 'estado';
+  try {
+    videoBlob = await generarVideo(structuredClone(D), producto, p => { barra.style.width = Math.round(p * 100) + '%'; });
+    const v = $('#video'); v.src = URL.createObjectURL(videoBlob); v.hidden = false; v.play().catch(() => { });
+    const ext = videoBlob.type.includes('webm') ? 'webm' : 'mp4';
+    const a = $('#b-bajar'); a.href = v.src; a.download = nombreArchivo(ext); a.textContent = 'Descargar ' + ext.toUpperCase();
+    $('#v-acciones').hidden = false;
+    $('#v-estado').textContent = `Listo · ${(videoBlob.size / 1048576).toFixed(1)} MB`; $('#v-estado').className = 'estado ok';
+  } finally { b.disabled = false; setTimeout(() => { prog.hidden = true; barra.style.width = 0; }, 600); }
+});
+
+function aBase64(blob) {
+  return new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = mal; r.readAsDataURL(blob); });
+}
+$('#b-enviar').onclick = () => intentar(async () => {
+  const c = conf();
+  if (!c.url) { document.querySelector('details').open = true; $('#c-url').focus(); throw new Error('Falta configurar la dirección del Apps Script (abajo, en Configuración).'); }
+  if (!videoBlob) throw new Error('Primero generá el video.');
+  const b = $('#b-enviar'); b.disabled = true;
+  $('#v-estado').textContent = 'Subiendo a Drive…'; $('#v-estado').className = 'estado';
+  try {
+    const vista = renderFijo('pantalla', 1280);
+    const cuerpo = {
+      accion: 'video', clave: c.clave,
+      nombre: $('#b-bajar').download, mime: videoBlob.type, datos: await aBase64(videoBlob),
+      miniatura: vista.toDataURL('image/jpeg', 0.85).split(',')[1],
+      titulo: [D.titulo, D.sub].filter(Boolean).join(' — '),
+      detalle: resumenPrecios(),
+    };
+    const r = await fetch(c.url, { method: 'POST', body: JSON.stringify(cuerpo) }); // text/plain: sin "preflight" CORS
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'El Apps Script respondió con un error.');
+    $('#v-estado').innerHTML = `Enviado ✓ — <a href="${esc(j.url)}" target="_blank" rel="noopener">ver en Drive</a>`;
+    $('#v-estado').className = 'estado ok';
+  } finally { b.disabled = false; }
+});
+function resumenPrecios() {
+  const m = D.moneda;
+  if (D.plantilla === 'cantidad') return `${D.rotUnidad} ${m} ${D.unidad} · ` + D.promos.filter(p => p.q || p.p).map(p => `${p.q}x ${m} ${p.p}`).join(' · ');
+  return `${D.rotAntes} ${m} ${D.antes} · ${D.rotOferta} ${m} ${D.oferta}`;
+}
+
+// ---------- configuración ----------
+$('#c-probar').onclick = () => intentar(async () => {
+  const url = $('#c-url').value.trim(), clave = $('#c-clave').value;
+  localStorage.setItem(CONF_LS, JSON.stringify({ url, clave }));
+  const s = $('#c-estado'); s.textContent = 'Probando…'; s.className = 'estado';
+  try {
+    const r = await fetch(url + '?accion=ping&clave=' + encodeURIComponent(clave));
+    const j = await r.json();
+    s.textContent = j.ok ? `Conectado ✓ (los videos van a "${j.carpeta}")` : (j.error || 'Error');
+    s.className = 'estado ' + (j.ok ? 'ok' : 'error');
+  } catch (_) { s.textContent = 'No responde. Revisá la dirección y que el Apps Script esté implementado para "Cualquier persona".'; s.className = 'estado error'; }
+});
+$('#b-reset').onclick = async () => {
+  if (!confirm('¿Borrar los textos, precios y la foto cargados en este dispositivo?')) return;
+  localStorage.removeItem(CLAVE_LS); localStorage.removeItem(FOTO_LS);
+  D = structuredClone(INICIAL); fuente = null; producto = marcar(await ejemploProducto());
+  volcarFormulario(); invalidarVideo(); redibujar(); miniaturas();
+};
+
+// ---------- inicio ----------
+(async () => {
+  try {
+    await cargarRecursos();
+    try { const g = JSON.parse(localStorage.getItem(CLAVE_LS) || 'null'); if (g) D = { ...structuredClone(INICIAL), ...g }; } catch (_) { }
+    while (D.promos.length < 4) D.promos.push({ q: '', p: '' });
+    const f = localStorage.getItem(FOTO_LS);
+    producto = marcar(f ? await blobAImagen(await (await fetch(f)).blob()) : await ejemploProducto());
+    const c = conf(); $('#c-url').value = c.url || ''; $('#c-clave').value = c.clave || '';
+    volcarFormulario(); redibujar(); miniaturas();
+    estado('Listo', 'ok');
+  } catch (err) { console.error(err); estado('No se pudieron cargar los recursos de la plantilla.', 'error'); }
+})();

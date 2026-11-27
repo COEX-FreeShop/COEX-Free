@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarjetas de ofertas · Colonia Express</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/bolsa.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800;900&display=swap">
+<style>
+  :root {
+    --azul:#325A9D; --rojo:#C53030; --mesa:#e3e8ef; --tinta:#1d2b3d; --suave:#5d6b7e; --ok:#1f7a4d; --linea:#c5d0de;
+    --font:'Montserrat','Segoe UI',Arial,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--mesa); color:var(--tinta); font-family:var(--font); }
+  [hidden] { display:none !important; }
+
+  .barra { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid #cfd8e3; padding:10px 16px; }
+  .barra-in { max-width:1320px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  .barra h1 { margin:0; font-size:15px; font-weight:700; color:var(--azul); flex:1 1 240px; }
+  .barra h1 small { display:block; font-weight:400; font-size:12px; color:var(--suave); margin-top:2px; }
+  .estado { font-size:12px; color:var(--suave); }
+  .estado.ok { color:var(--ok); } .estado.error { color:var(--rojo); }
+
+  .btn { font:inherit; font-size:14px; font-weight:700; border:0; border-radius:8px; cursor:pointer; background:var(--rojo); color:#fff; padding:10px 14px; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; }
+  .btn.sec { background:#fff; color:var(--azul); box-shadow:inset 0 0 0 2px var(--azul); }
+  .btn.azul { background:var(--azul); }
+  .btn.chico { font-size:13px; padding:8px 10px; }
+  .btn:hover { filter:brightness(1.07); } .btn:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--azul); outline-offset:2px; }
+  .btn[disabled] { opacity:.5; cursor:default; filter:none; }
+
+  .escenario { padding:16px; max-width:1320px; margin:0 auto; display:grid; grid-template-columns:360px minmax(0,1fr); gap:18px; align-items:start; }
+  @media (max-width:900px) { .escenario { grid-template-columns:minmax(0,1fr); padding:10px; } .col-vista { order:-1; } }
+
+  .panel { background:#fff; border-radius:12px; padding:14px 16px; box-shadow:0 2px 10px rgba(20,40,70,.08); }
+  .panel + .panel { margin-top:14px; }
+  .panel h2 { margin:0 0 10px; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:var(--rojo); }
+  .nota { margin:6px 0 0; font-size:12px; color:var(--suave); line-height:1.45; }
+
+  .plantillas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .plantillas label { cursor:pointer; border:2px solid var(--linea); border-radius:10px; padding:6px; text-align:center; font-size:11.5px; font-weight:700; color:var(--azul); line-height:1.2; }
+  .plantillas input { position:absolute; opacity:0; pointer-events:none; }
+  .plantillas canvas { width:100%; display:block; border-radius:5px; margin-bottom:5px; }
+  .plantillas label:has(input:checked) { border-color:var(--rojo); background:#fff5f5; }
+  .plantillas label:has(input:focus-visible) { outline:3px solid var(--azul); outline-offset:2px; }
+
+  .campo { display:block; margin:8px 0; }
+  .campo > span { display:block; font-size:12px; font-weight:700; color:var(--suave); margin-bottom:3px; }
+  input[type=text], input[type=url], input[type=password], input[type=email] { width:100%; font:inherit; font-size:16px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; background:#fff; }
+  input[type=text]:focus, input[type=url]:focus { border-color:var(--azul); outline:0; box-shadow:0 0 0 3px rgba(50,90,157,.15); }
+  .dos { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  .tres { display:grid; grid-template-columns:70px 1fr 1fr; gap:0 10px; }
+  .promo-fila { display:grid; grid-template-columns:1fr 1.4fr; gap:8px; margin:6px 0; }
+  .promo-fila input { text-align:center; }
+  .sub-tit { font-size:12px; font-weight:700; color:var(--suave); margin:12px 0 0; }
+
+  .botonera { display:flex; flex-wrap:wrap; gap:8px; }
+  .botonera .btn { flex:1 1 auto; }
+  .url { display:flex; gap:8px; margin-top:8px; }
+  .url input { flex:1; min-width:0; font-size:14px !important; }
+  .segmentos { display:flex; border:1.5px solid var(--linea); border-radius:8px; overflow:hidden; margin-top:6px; }
+  .segmentos label { flex:1; text-align:center; font-size:12.5px; font-weight:700; color:var(--azul); padding:8px 4px; cursor:pointer; border-left:1.5px solid var(--linea); }
+  .segmentos label:first-child { border-left:0; }
+  .segmentos input { position:absolute; opacity:0; pointer-events:none; }
+  .segmentos label:has(input:checked) { background:var(--azul); color:#fff; }
+  .segmentos label:has(input:focus-visible) { outline:3px solid var(--rojo); outline-offset:-3px; }
+  .deslizador { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:8px; font-size:12.5px; color:var(--suave); margin:6px 0; }
+  .deslizador input { width:100%; accent-color:var(--rojo); }
+  .enlace { background:none; border:0; padding:0; font:inherit; font-size:12px; color:var(--azul); text-decoration:underline; cursor:pointer; }
+
+  .col-vista { position:sticky; top:72px; min-width:0; }
+  @media (max-width:900px) { .col-vista { position:static; } }
+  .pestanas { display:flex; gap:6px; margin-bottom:8px; }
+  .pestanas button { font:inherit; font-size:13px; font-weight:700; border:0; border-radius:8px 8px 0 0; padding:8px 12px; background:#cfd8e3; color:var(--azul); cursor:pointer; }
+  .pestanas button[aria-selected=true] { background:#fff; color:var(--rojo); }
+  .lienzo { background:#fff; border-radius:0 12px 12px 12px; padding:12px; box-shadow:0 2px 10px rgba(20,40,70,.08); position:relative; }
+  .lienzo canvas { width:100%; height:auto; display:block; box-shadow:0 4px 18px rgba(20,40,70,.18); }
+  .lienzo.soltar::after { content:'Soltá la imagen acá'; position:absolute; inset:12px; display:grid; place-items:center; background:rgba(50,90,157,.85); color:#fff; font-weight:800; font-size:22px; border-radius:6px; }
+  .ocupado { position:absolute; inset:12px; display:grid; place-items:center; background:rgba(255,255,255,.82); color:var(--azul); font-weight:700; font-size:15px; text-align:center; padding:20px; border-radius:6px; }
+
+  .salidas { margin-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+  .salidas .panel { margin:0; }
+  .salidas .panel + .panel { margin:0; }
+  .barra-prog { height:8px; background:#e6ebf2; border-radius:4px; overflow:hidden; margin-top:10px; }
+  .barra-prog i { display:block; height:100%; width:0; background:var(--rojo); transition:width .15s; }
+  video { width:100%; border-radius:6px; margin-top:10px; background:#000; }
+  details summary { cursor:pointer; font-size:13px; font-weight:700; color:var(--azul); }
+
+  /* ---------- impresión: sólo la tarjeta de 15 × 10 cm ---------- */
+  #impresion { display:none; }
+  @page { size:150mm 100mm; margin:0; }
+  @media print {
+    html, body { background:#fff; }
+    body > *:not(#impresion) { display:none !important; }
+    #impresion { display:block; width:150mm; height:100mm; overflow:hidden; }
+    #impresion img { width:150mm; height:100mm; display:block; }
+  }
+</style>
+</head>
+<body>
+
+<div class="barra">
+  <div class="barra-in">
+    <h1>Tarjetas de ofertas · Colonia Express
+      <small>Elegí la plantilla, cargá el producto y los precios. Imprimí la tarjeta 10×15 o generá el video para pantallas.</small>
+    </h1>
+    <span class="estado" id="estado" aria-live="polite">Cargando…</span>
+  </div>
+</div>
+
+<div class="escenario">
+  <div class="col-form">
+    <section class="panel" aria-labelledby="t-plantilla">
+      <h2 id="t-plantilla">1 · Tipo de oferta</h2>
+      <div class="plantillas" role="radiogroup" aria-labelledby="t-plantilla">
+        <label><input type="radio" name="plantilla" value="antes"><canvas width="320" height="180" data-mini="antes"></canvas>Antes / Oferta</label>
+        <label><input type="radio" name="plantilla" value="destacada"><canvas width="320" height="180" data-mini="destacada"></canvas>Oferta destacada</label>
+        <label><input type="radio" name="plantilla" value="cantidad"><canvas width="320" height="180" data-mini="cantidad"></canvas>Promo por cantidad</label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="t-textos">
+      <h2 id="t-textos">2 · Producto y precios</h2>
+      <label class="campo"><span>Marca / nombre</span><input type="text" data-k="titulo" autocomplete="off"></label>
+      <label class="campo"><span>Descripción</span><input type="text" data-k="sub" autocomplete="off"></label>
+      <div class="tres">
+        <label class="campo"><span>Moneda</span><input type="text" data-k="moneda" autocomplete="off"></label>
+        <div data-solo="antes destacada" style="display:contents">
+          <label class="campo"><span>Precio antes</span><input type="text" data-k="antes" inputmode="decimal" autocomplete="off"></label>
+          <label class="campo"><span>Precio oferta</span><input type="text" data-k="oferta" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div data-solo="cantidad" style="display:contents">
+          <label class="campo"><span>Rótulo</span><input type="text" data-k="rotUnidad" autocomplete="off"></label>
+          <label class="campo"><span>Precio unidad</span><input type="text" data-k="unidad" inputmode="decimal" autocomplete="off"></label>
+        </div>
+      </div>
+      <div data-solo="antes destacada" class="dos">
+        <label class="campo"><span>Rótulo precio anterior</span><input type="text" data-k="rotAntes" autocomplete="off"></label>
+        <label class="campo"><span>Rótulo precio oferta</span><input type="text" data-k="rotOferta" autocomplete="off"></label>
+      </div>
+      <div data-solo="cantidad">
+        <p class="sub-tit">Promociones (dejá vacía una fila para sacar ese recuadro)</p>
+        <div class="promo-fila" style="font-size:11px;font-weight:700;color:var(--suave)"><span>Cantidad</span><span>Precio total</span></div>
+        <div id="promos"></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="t-foto">
+      <h2 id="t-foto">3 · Foto del producto</h2>
+      <div class="botonera">
+        <button class="btn azul" id="b-google" type="button">Buscar en Google</button>
+        <label class="btn sec" for="archivo">Subir / sacar foto</label>
+        <input type="file" id="archivo" accept="image/*" hidden>
+        <button class="btn sec" id="b-pegar" type="button">Pegar imagen</button>
+      </div>
+      <div class="url">
+        <input type="url" id="url" placeholder="…o pegá la dirección de la imagen" autocomplete="off">
+        <button class="btn sec chico" id="b-url" type="button">Traer</button>
+      </div>
+      <p class="nota">En Google Imágenes abrí la foto, hacé clic derecho → <b>Copiar imagen</b> y volvé acá: se pega sola (Ctrl+V). En el celular: mantené apretada la foto → Copiar imagen → botón <b>Pegar imagen</b>. También podés arrastrarla sobre la tarjeta.</p>
+
+      <p class="sub-tit">Quitar el fondo</p>
+      <div class="segmentos" role="radiogroup" aria-label="Quitar el fondo">
+        <label><input type="radio" name="fondo" value="ia">Automático (IA)</label>
+        <label><input type="radio" name="fondo" value="liso">Fondo blanco</label>
+        <label><input type="radio" name="fondo" value="no">No quitar</label>
+      </div>
+      <p class="nota" id="nota-fondo"></p>
+
+      <p class="sub-tit">Ajuste en el espacio de la foto</p>
+      <div class="deslizador"><label for="f-zoom">Tamaño</label><input type="range" id="f-zoom" min="40" max="160" step="1"></div>
+      <div class="deslizador"><label for="f-dx">Mover ← →</label><input type="range" id="f-dx" min="-900" max="900" step="5"></div>
+      <div class="deslizador"><label for="f-dy">Mover ↑ ↓</label><input type="range" id="f-dy" min="-1200" max="600" step="5"></div>
+      <button class="enlace" id="b-centrar" type="button">Volver al tamaño y posición automáticos</button>
+    </section>
+
+    <section class="panel">
+      <details>
+        <summary>Configuración del envío a Drive</summary>
+        <p class="nota">Pegá la dirección del Apps Script (termina en <code>/exec</code>) y la clave que definiste ahí. Se guardan sólo en este dispositivo. Instrucciones: <a href="apps-script/LEEME.md" target="_blank" rel="noopener">apps-script/LEEME.md</a>.</p>
+        <label class="campo"><span>Dirección del Apps Script</span><input type="url" id="c-url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label class="campo"><span>Clave</span><input type="password" id="c-clave" autocomplete="off"></label>
+        <button class="btn sec chico" id="c-probar" type="button">Guardar y probar conexión</button>
+        <span class="estado" id="c-estado" aria-live="polite"></span>
+      </details>
+      <button class="enlace" id="b-reset" type="button" style="margin-top:12px">Empezar de cero (borra los datos cargados)</button>
+    </section>
+  </div>
+
+  <div class="col-vista">
+    <div class="pestanas" role="tablist" aria-label="Formato de la vista previa">
+      <button role="tab" id="v-pantalla" aria-selected="true" type="button">Pantalla 16:9</button>
+      <button role="tab" id="v-impresion" aria-selected="false" type="button">Tarjeta 15 × 10 cm</button>
+    </div>
+    <div class="lienzo" id="lienzo">
+      <canvas id="vista" width="1600" height="900" aria-label="Vista previa de la tarjeta"></canvas>
+      <div class="ocupado" id="ocupado" hidden></div>
+    </div>
+
+    <div class="salidas">
+      <section class="panel" aria-labelledby="t-imp">
+        <h2 id="t-imp">Imprimir 10 × 15</h2>
+        <div class="botonera">
+          <button class="btn" id="b-imprimir" type="button">Imprimir</button>
+          <button class="btn sec" id="b-pdf" type="button">Descargar PDF</button>
+        </div>
+        <p class="nota">Tamaño exacto 15 × 10 cm. Al imprimir elegí papel 10×15 y escala 100 % (sin márgenes).</p>
+        <button class="enlace" id="b-jpg" type="button" style="margin-top:8px">Descargar imagen para pantalla (JPG 16:9)</button>
+      </section>
+      <section class="panel" aria-labelledby="t-vid">
+        <h2 id="t-vid">Video 15 s · 16:9</h2>
+        <div class="botonera">
+          <button class="btn" id="b-video" type="button">Generar video</button>
+        </div>
+        <div class="barra-prog" id="prog" hidden><i></i></div>
+        <video id="video" controls playsinline loop muted hidden></video>
+        <div class="botonera" id="v-acciones" hidden style="margin-top:10px">
+          <a class="btn sec" id="b-bajar" download>Descargar MP4</a>
+          <button class="btn azul" id="b-enviar" type="button">Enviar a Adrian (Drive)</button>
+        </div>
+        <span class="estado" id="v-estado" aria-live="polite"></span>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="impresion"><img id="img-imp" alt=""></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
