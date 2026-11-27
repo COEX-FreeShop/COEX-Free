@@ -292,7 +292,7 @@ const AZUL_MARCA = '#0158A1';
 const LEYENDA = ['Encontrá esta y más ofertas', 'en el Free Shop'];
 function dibujarCierre(ctx, t, F, k) {
   const P = (ini, dur) => clamp((t - ini) / dur);
-  const H = F.h, cy = H / 2 + 110;
+  const H = F.h, cy = H / 2 - 20;
   ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
 
   // cortina: franja roja que barre y deja el azul detrás (inclinada como las franjas de la gráfica)
@@ -330,19 +330,18 @@ function dibujarCierre(ctx, t, F, k) {
   // Fantasie tiene letras chicas para su tamaño: la escalo para que "cruzar" se vea del mismo tamaño que el resto
   ctx.font = "400px Fantasie"; const cruzPx = 400 * (xh * 1.75) / ctx.measureText("a").actualBoundingBoxAscent;
   ctx.font = `${cruzPx}px Fantasie`; const w2 = ctx.measureText("cruzar").width;
-  const tx = (DW - w1 - w2 - 40) / 2;
   aparece(12.25, 0.7, () => {
-    ctx.fillStyle = blanco; ctx.textAlign = "left"; ctx.font = fuente(500, tagPx);
-    ctx.fillText(t1, tx, tagY);
+    ctx.fillStyle = blanco; ctx.textAlign = "center"; ctx.font = fuente(500, tagPx);
+    ctx.fillText(t1.trim(), DW / 2, tagY);
   }, 0);
-  // "cruzar" se escribe de izquierda a derecha
+  // "cruzar" en la línea de abajo, centrado; se escribe de izquierda a derecha
   const qc = P(12.7, 1.0);
   if (qc > 0) {
-    const cx0 = tx + w1 + 40;
+    const cx0 = (DW - w2) / 2, cy2 = tagY + 270;
     ctx.save();
-    ctx.beginPath(); ctx.rect(cx0 - 60, tagY - cruzPx, (w2 + 160) * easeOut(qc), cruzPx * 2); ctx.clip();
+    ctx.beginPath(); ctx.rect(cx0 - 60, cy2 - cruzPx, (w2 + 160) * easeOut(qc), cruzPx * 2); ctx.clip();
     ctx.fillStyle = blanco; ctx.textAlign = "left"; ctx.font = `${cruzPx}px Fantasie`;
-    ctx.fillText("cruzar", cx0, tagY);
+    ctx.fillText("cruzar", cx0, cy2);
     ctx.restore();
   }
   ctx.restore();
