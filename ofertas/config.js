@@ -8,5 +8,5 @@
 //  Si queda vacío, cada dispositivo puede cargarla desde "Configuración".
 // =====================================================================
 export const CONFIG = {
-  SCRIPT_URL: '',
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyqro_uRLvEkUeAxLKRLWKYDQaAJwHpEQ25xeE5LPevx8EKF_Q_xATu41Vzqb5e5vIS/exec',
 };
