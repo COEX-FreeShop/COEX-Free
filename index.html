@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lista de precios · Cafetería a bordo</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo_azul.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;0,800;1,300;1,400;1,700&display=swap">
+<style>
+  /* ============ CONFIGURACIÓN ============
+     Los precios se leen de esta Google Sheet (pestaña "Precios").
+     La planilla tiene que estar compartida como "Cualquier persona con el enlace: Lector". */
+  :root {
+    --azul:#0b4f9c; --rojo:#d7201f; --gris:#f1f1f1;
+    --mesa:#e3e8ef; --tinta:#1d2b3d; --suave:#5d6b7e; --ok:#1f7a4d;
+    --font:'Montserrat','Segoe UI',Arial,sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--mesa); color:var(--tinta); font-family:var(--font); }
+
+  .barra { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid #cfd8e3; padding:10px 16px; }
+  .barra-in { max-width:900px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; }
+  .barra h1 { margin:0; font-size:15px; font-weight:700; color:var(--azul); flex:1 1 220px; }
+  .barra h1 small { display:block; font-weight:400; font-size:12px; color:var(--suave); margin-top:2px; }
+  .estado { font-size:12px; color:var(--suave); }
+  .estado.ok { color:var(--ok); } .estado.error { color:var(--rojo); }
+  .btn { font:inherit; font-size:14px; font-weight:700; border:0; border-radius:8px; cursor:pointer; background:var(--rojo); color:#fff; padding:10px 16px; white-space:nowrap; }
+  .btn.sec { background:#fff; color:var(--azul); box-shadow:inset 0 0 0 2px var(--azul); }
+  .btn:hover { filter:brightness(1.07); } .btn:focus-visible { outline:3px solid var(--azul); outline-offset:2px; }
+  .btn[disabled] { opacity:.55; cursor:default; }
+
+  .escenario { padding:20px 16px 40px; }
+  .marco { margin:0 auto; position:relative; max-width:100%; }
+  .marco > .hoja { position:absolute; top:0; left:0; transform-origin:0 0; box-shadow:0 6px 24px rgba(20,40,70,.18); }
+
+  /* ---------- hoja A4 ---------- */
+  .hoja { width:210mm; height:297mm; background:#fff; color:var(--azul); padding:14mm 16mm 12mm; display:flex; flex-direction:column; font-family:var(--font); }
+  .hoja * { margin:0; padding:0; }
+  .hoja header { text-align:center; }
+  .hoja header img { height:34mm; margin:-8mm 0 -10mm; }
+  .hoja header h2 { font-weight:400; font-size:30pt; letter-spacing:2pt; margin-top:5mm; line-height:1; }
+  .hoja header p { color:var(--rojo); font-weight:700; font-size:10pt; letter-spacing:1.5pt; margin-top:2mm; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6mm 10mm; margin-top:9mm; }
+  .bloque h3 { color:var(--rojo); font-size:15pt; font-weight:700; border-bottom:0.6mm solid var(--rojo); padding-bottom:1.5mm; margin-bottom:2.5mm; }
+  .bloque h3 i { font-weight:300; }
+  .fila { display:flex; align-items:baseline; font-size:11pt; font-weight:500; padding:1.3mm 0; }
+  .fila .n { white-space:nowrap; }
+  .fila .n small { display:block; font-size:7.5pt; font-weight:400; font-style:italic; opacity:.75; }
+  .fila .dots { flex:1; border-bottom:0.35mm dotted #9bb3d1; margin:0 2mm; transform:translateY(-1mm); }
+  .fila .p { font-weight:800; white-space:nowrap; text-align:right; }
+  .promos { margin-top:8mm; border:0.8mm solid var(--rojo); border-radius:5mm; padding:5mm 7mm 6mm; }
+  .promos h3 { text-align:center; color:var(--azul); font-size:34pt; font-weight:400; letter-spacing:3pt; line-height:1; }
+  .promos .sub { text-align:center; font-size:9.5pt; margin:1mm 0 4mm; color:var(--rojo); font-weight:700; letter-spacing:.5pt; }
+  .combos { display:grid; grid-template-columns:repeat(4,1fr); gap:4mm; }
+  .combo { background:var(--gris); border-radius:3mm; text-align:center; padding:4mm 2mm; display:flex; flex-direction:column; justify-content:space-between; }
+  .combo b { font-size:11pt; display:block; }
+  .combo .mas { font-size:8pt; display:block; margin:1mm 0 3mm; }
+  .combo .precio { background:var(--rojo); color:#fff; font-weight:800; font-size:13pt; border-radius:2mm; padding:1.5mm 0; }
+  .hoja footer { margin-top:auto; text-align:center; font-size:10pt; font-weight:700; letter-spacing:1pt; }
+  .hoja footer small { display:block; font-weight:400; font-size:7.5pt; letter-spacing:0; margin-top:1mm; opacity:.7; }
+
+  .ayuda { max-width:900px; margin:14px auto 0; font-size:13px; color:var(--suave); text-align:center; }
+
+  /* ---------- impresión: solo la hoja, A4 exacto ---------- */
+  @page { size:A4; margin:0; }
+  @media print {
+    html, body { background:#fff; }
+    .barra, .ayuda { display:none !important; }
+    .escenario { padding:0; }
+    .marco { width:auto !important; height:auto !important; }
+    .marco > .hoja { position:static; transform:none !important; box-shadow:none; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+
+<div class="barra">
+  <div class="barra-in">
+    <h1>Lista de precios · Cafetería a bordo
+      <small>Los precios se actualizan desde la planilla de precios.</small>
+    </h1>
+    <span class="estado" id="estado" aria-live="polite">Cargando precios…</span>
+    <button class="btn sec" id="imprimir" type="button">Imprimir</button>
+    <button class="btn" id="pdf" type="button">Descargar PDF</button>
+  </div>
+</div>
+
+<div class="escenario">
+  <div class="marco" id="marco">
+    <div class="hoja" id="hoja">
+      <header>
+        <img src="logo_azul.png" alt="Colonia Express">
+        <h2>CAFETERÍA A BORDO</h2>
+        <p>LISTA DE PRECIOS · PRICE LIST</p>
+      </header>
+
+      <div class="grid">
+        <section class="bloque">
+          <h3>BEBIDAS <i>(drinks)</i></h3>
+          <div class="fila"><span class="n">Agua<small>Water</small></span><span class="dots"></span><span class="p">u$s <span data-f="agua"></span></span></div>
+          <div class="fila"><span class="n">Gaseosas<small>Soft drinks</small></span><span class="dots"></span><span class="p">u$s <span data-f="gaseosas"></span></span></div>
+          <div class="fila"><span class="n">Cerveza Corona<small>Corona beer</small></span><span class="dots"></span><span class="p">u$s <span data-f="corona"></span></span></div>
+          <div class="fila"><span class="n">Jugos<small>Juices</small></span><span class="dots"></span><span class="p">u$s <span data-f="jugos"></span></span></div>
+          <div class="fila"><span class="n">Cindor<small>Chocolate milk</small></span><span class="dots"></span><span class="p">u$s <span data-f="cindor"></span></span></div>
+        </section>
+
+        <section class="bloque">
+          <h3>COMIDA <i>(food)</i></h3>
+          <div class="fila"><span class="n">Sándwich de miga<small>Sandwich</small></span><span class="dots"></span><span class="p">u$s <span data-f="miga"></span></span></div>
+          <div class="fila"><span class="n">Pebete<small>Soft roll sandwich</small></span><span class="dots"></span><span class="p">u$s <span data-f="pebete"></span></span></div>
+          <div class="fila"><span class="n">Wrap<small>Wrap</small></span><span class="dots"></span><span class="p">u$s <span data-f="wrap"></span></span></div>
+          <div class="fila"><span class="n">Ensalada<small>Salad</small></span><span class="dots"></span><span class="p">u$s <span data-f="ensalada"></span></span></div>
+        </section>
+
+        <section class="bloque" style="grid-column:1 / -1">
+          <h3>OTROS <i>(others)</i></h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10mm">
+            <div class="fila"><span class="n">Yogur con frutas<small>Yogurt with fruit</small></span><span class="dots"></span><span class="p">u$s <span data-f="yogur_frutas"></span></span></div>
+            <div class="fila"><span class="n">Yogur con cereales<small>Yogurt with cereal</small></span><span class="dots"></span><span class="p">u$s <span data-f="yogur_cereales"></span></span></div>
+            <div class="fila"><span class="n">Yogurísimo<small>Yogurt</small></span><span class="dots"></span><span class="p">u$s <span data-f="yogurisimo"></span></span></div>
+            <div class="fila"><span class="n">Ensalada de frutas<small>Fruit salad</small></span><span class="dots"></span><span class="p">u$s <span data-f="ensalada_frutas"></span></span></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="promos">
+        <h3>PROMOCIONES</h3>
+        <p class="sub">BEBIDA + COMIDA &nbsp;·&nbsp; <i>Drink + food</i> &nbsp;·&nbsp; Bebida a elección: agua, gaseosa o Corona</p>
+        <div class="combos">
+          <div class="combo"><div><b>SÁNDWICH DE MIGA</b><span class="mas">+ bebida</span></div><div class="precio">u$s <span data-f="duo_miga"></span></div></div>
+          <div class="combo"><div><b>PEBETE</b><span class="mas">+ bebida</span></div><div class="precio">u$s <span data-f="duo_pebete"></span></div></div>
+          <div class="combo"><div><b>WRAP</b><span class="mas">+ bebida</span></div><div class="precio">u$s <span data-f="duo_wrap"></span></div></div>
+          <div class="combo"><div><b>ENSALADA</b><span class="mas">+ bebida</span></div><div class="precio">u$s <span data-f="duo_ensalada"></span></div></div>
+        </div>
+      </section>
+
+      <footer>
+        DISPONIBLE EN LA CAFETERÍA A BORDO
+        <small>Precios en dólares estadounidenses · Prices in US dollars</small>
+      </footer>
+    </div>
+  </div>
+  <p class="ayuda">Para imprimir: botón <b>Imprimir</b>, tamaño A4, márgenes "Ninguno". Para guardar el archivo: <b>Descargar PDF</b>.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function () {
+  // ID de la Google Sheet con los precios
+  const SHEET_ID = '1-aU1n6DlZG7HXQkIV1EvL6MFnrnSgKDb2mBM-TJXsiQ';
+  const SHEET_TAB = 'Precios';
+
+  const hoja = document.getElementById('hoja');
+  const marco = document.getElementById('marco');
+  const estado = document.getElementById('estado');
+  function setEstado(t, c) { estado.textContent = t; estado.className = 'estado' + (c ? ' ' + c : ''); }
+
+  // escala en pantalla
+  const A4W = 793.7, A4H = 1122.5;
+  function escalar() {
+    const cs = getComputedStyle(marco.parentElement);
+    const disp = marco.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const s = Math.min(1, disp / A4W);
+    hoja.style.transform = 'scale(' + s + ')';
+    marco.style.width = (A4W * s) + 'px';
+    marco.style.height = (A4H * s) + 'px';
+  }
+  window.addEventListener('resize', escalar); escalar();
+
+  // CSV simple (valores entre comillas, como los entrega Google)
+  function parseCSV(txt) {
+    const filas = []; let fila = [], campo = '', q = false;
+    for (let i = 0; i < txt.length; i++) {
+      const ch = txt[i];
+      if (q) {
+        if (ch === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else q = false; }
+        else campo += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { fila.push(campo); campo = ''; }
+      else if (ch === '\n') { fila.push(campo); filas.push(fila); fila = []; campo = ''; }
+      else if (ch !== '\r') campo += ch;
+    }
+    if (campo !== '' || fila.length) { fila.push(campo); filas.push(fila); }
+    return filas;
+  }
+
+  async function cargar() {
+    const url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&sheet=' +
+      encodeURIComponent(SHEET_TAB) + '&t=' + Date.now();
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error('http ' + r.status);
+      const filas = parseCSV(await r.text());
+      const cab = filas[0].map(s => s.toLowerCase());
+      const iP = cab.findIndex(s => s.startsWith('precio'));
+      const iC = cab.findIndex(s => s.startsWith('código') || s.startsWith('codigo'));
+      if (iP < 0 || iC < 0) throw new Error('columnas');
+      const precios = {};
+      filas.slice(1).forEach(f => { const k = (f[iC] || '').trim(); if (k) precios[k] = (f[iP] || '').trim(); });
+      document.querySelectorAll('[data-f]').forEach(el => { el.textContent = precios[el.dataset.f] || ''; });
+      const h = new Date();
+      setEstado('Precios actualizados ' + h.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }), 'ok');
+    } catch (e) {
+      setEstado('No se pudieron cargar los precios. Revisá la conexión y recargá la página.', 'error');
+    }
+  }
+  cargar();
+
+  document.getElementById('imprimir').addEventListener('click', () => window.print());
+
+  const btnPdf = document.getElementById('pdf');
+  btnPdf.addEventListener('click', async () => {
+    if (!window.html2canvas || !window.jspdf) { setEstado('No se pudo generar el PDF. Usá Imprimir → Guardar como PDF.', 'error'); return; }
+    btnPdf.disabled = true; const txt = btnPdf.textContent; btnPdf.textContent = 'Generando…';
+    let tmp;
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      tmp = document.createElement('div');
+      tmp.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;';
+      const copia = hoja.cloneNode(true);
+      copia.removeAttribute('id'); copia.style.transform = 'none'; copia.style.position = 'static'; copia.style.boxShadow = 'none';
+      tmp.appendChild(copia); document.body.appendChild(tmp);
+      const canvas = await html2canvas(copia, { scale: 3, backgroundColor: '#ffffff', logging: false });
+      const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+      pdf.save('Lista de precios Cafeteria A4.pdf');
+    } catch (e) {
+      setEstado('No se pudo generar el PDF. Usá Imprimir → Guardar como PDF.', 'error');
+    } finally {
+      if (tmp) tmp.remove();
+      btnPdf.disabled = false; btnPdf.textContent = txt;
+    }
+  });
+})();
+</script>
+</body>
+</html>
