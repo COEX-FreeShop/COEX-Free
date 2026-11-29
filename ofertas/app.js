@@ -11,6 +11,7 @@ const INICIAL = {
   plantilla: 'antes', titulo: 'Buffalo Trace', sub: 'Bourbon 1L', moneda: 'U$S',
   antes: '34', oferta: '28', rotAntes: 'Antes', rotOferta: 'Oferta',
   rotUnidad: 'Unidad', unidad: '8',
+  mecanica: '', tachar: false, pie: '',
   promos: [{ q: '2', p: '12' }, { q: '3', p: '18' }, { q: '4', p: '20' }, { q: '', p: '' }],
   foto: { zoom: 1, dx: 0, dy: 0 }, modoFondo: 'ia',
 };
@@ -60,6 +61,7 @@ function mostrarSegunPlantilla() {
 }
 function volcarFormulario() {
   document.querySelectorAll('[data-k]').forEach(i => { i.value = D[i.dataset.k] ?? ''; });
+  document.querySelectorAll('[data-c]').forEach(i => { i.checked = !!D[i.dataset.c]; });
   document.querySelector(`input[name=plantilla][value=${D.plantilla}]`).checked = true;
   document.querySelector(`input[name=fondo][value=${D.modoFondo}]`).checked = true;
   $('#promos').innerHTML = '';
@@ -84,6 +86,7 @@ function notaFondo() {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.k) { D[t.dataset.k] = t.value; }
+  else if (t.dataset.c) { D[t.dataset.c] = t.checked; miniDebounce(); }
   else if (t.dataset.pi) { D.promos[+t.dataset.pi][t.dataset.pk] = t.value; }
   else if (t.name === 'plantilla') { D.plantilla = t.value; mostrarSegunPlantilla(); }
   else if (t.id === 'f-zoom') D.foto.zoom = t.value / 100;
@@ -319,7 +322,7 @@ $('#f-obs').addEventListener('input', e => { D.observaciones = e.target.value; g
 function resumenPrecios() {
   const m = D.moneda;
   if (D.plantilla === 'cantidad') return `${D.rotUnidad} ${m} ${D.unidad} · ` + D.promos.filter(p => p.q || p.p).map(p => `${p.q}x ${m} ${p.p}`).join(' · ');
-  return `${D.rotAntes} ${m} ${D.antes} · ${D.rotOferta} ${m} ${D.oferta}`;
+  return (D.mecanica ? `${D.mecanica} · ` : '') + `${D.rotAntes} ${m} ${D.antes}${D.tachar ? ' (tachado)' : ''} · ${D.rotOferta} ${m} ${D.oferta}`;
 }
 
 // ---------- configuración ----------

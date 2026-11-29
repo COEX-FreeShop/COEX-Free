@@ -8,7 +8,7 @@
 <link rel="icon" href="assets/bolsa.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;0,800;0,900;1,700;1,800&display=swap">
 <style>
   :root {
     --azul:#325A9D; --rojo:#C53030; --mesa:#e3e8ef; --tinta:#1d2b3d; --suave:#5d6b7e; --ok:#1f7a4d; --linea:#c5d0de;
@@ -59,6 +59,8 @@
   .tres { display:grid; grid-template-columns:70px 1fr 1fr; gap:0 10px; }
   .promo-fila { display:grid; grid-template-columns:1fr 1.4fr; gap:8px; margin:6px 0; }
   .promo-fila input { text-align:center; }
+  .tilde { display:flex; align-items:center; gap:8px; margin:10px 0 4px; font-size:13px; font-weight:600; cursor:pointer; }
+  .tilde input { width:18px; height:18px; margin:0; accent-color:var(--azul, #325A9D); }
   .sub-tit { font-size:12px; font-weight:700; color:var(--suave); margin:12px 0 0; }
 
   .botonera { display:flex; flex-wrap:wrap; gap:8px; }
@@ -145,11 +147,18 @@
         <label class="campo"><span>Rótulo precio anterior</span><input type="text" data-k="rotAntes" autocomplete="off"></label>
         <label class="campo"><span>Rótulo precio oferta</span><input type="text" data-k="rotOferta" autocomplete="off"></label>
       </div>
+      <div data-solo="antes destacada">
+        <label class="campo"><span>Mecánica de la promo (opcional) — ej. 3x2, 4x3, 2x25% OFF</span><input type="text" data-k="mecanica" autocomplete="off" placeholder="Vacío = sin recuadro" list="mecanicas"></label>
+        <datalist id="mecanicas"><option value="3x2"><option value="4x3"><option value="2x1"><option value="2x25% OFF"><option value="2da al 50%"></datalist>
+      </div>
+      <label class="tilde"><input type="checkbox" data-c="tachar"><span data-solo="antes destacada">Tachar el precio anterior</span><span data-solo="cantidad">Tachar el precio por unidad</span></label>
       <div data-solo="cantidad">
         <p class="sub-tit">Promociones (dejá vacía una fila para sacar ese recuadro)</p>
         <div class="promo-fila" style="font-size:11px;font-weight:700;color:var(--suave)"><span>Cantidad</span><span>Precio total</span></div>
         <div id="promos"></div>
       </div>
+      <label class="campo"><span>Leyenda al pie (opcional)</span><input type="text" data-k="pie" autocomplete="off" maxlength="110" list="pies" placeholder="Ej.: Promoción válida hasta el 31/12/2026 o hasta agotar stock"></label>
+      <datalist id="pies"><option value="Promoción válida hasta el 31/12/2026 o hasta agotar stock"><option value="Promoción por próximo vencimiento"><option value="Hasta agotar stock"></datalist>
     </section>
 
     <section class="panel" aria-labelledby="t-foto">

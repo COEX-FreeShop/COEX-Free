@@ -30,6 +30,7 @@ export async function cargarRecursos(base = 'assets/') {
   const fantasie = new FontFace('Fantasie', `url(${base}Fantasie.otf)`);
   document.fonts.add(await fantasie.load());
   await Promise.all(['400', '500', '700', '800', '900'].map(w => document.fonts.load(`${w} 100px Montserrat`)));
+  await document.fonts.load('italic 800 100px Montserrat');
   return R;
 }
 export function ejemploProducto(base = 'assets/') { return cargarImg(base + 'ejemplo-producto.png'); }
@@ -68,7 +69,9 @@ function fila(ctx, partes, cx, maxW, gap = 0) {
     const px = p.e.px * f;
     const y = lineaBase(p.e) - 0.36 * (p.e.px - px); // compensa para que quede centrado verticalmente
     escribir(ctx, p.s, p.e, px, x, y);
-    x += ancho(ctx, p.s, p.e, px) + gap * f;
+    const w = ancho(ctx, p.s, p.e, px);
+    if (p.tachar && p.s) tachar(ctx, x, y, w, px);
+    x += w + gap * f;
   }
 }
 // Título: si es muy largo para una línea, lo parte en dos (la segunda queda donde estaba la original)
@@ -86,6 +89,27 @@ function titulo(ctx, s, e, cx, maxW) {
   const base = lineaBase(e);
   escribir(ctx, mejor.b, e, px, cx - ancho(ctx, mejor.b, e, px) / 2, base);
   escribir(ctx, mejor.a, e, px, cx - ancho(ctx, mejor.a, e, px) / 2, base - px * 1.08);
+}
+// Tachado rojo, apenas inclinado, como en los carteles de referencia
+function tachar(ctx, x, y, w, px) {
+  const ext = px * 0.08, yc = y - px * 0.36;
+  ctx.save(); ctx.strokeStyle = ROJO; ctx.lineWidth = px * 0.075; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - ext, yc + px * 0.1); ctx.lineTo(x + w + ext, yc - px * 0.1); ctx.stroke();
+  ctx.restore();
+}
+// Texto libre centrado en una caja (cx, cy): una línea, o dos si así entra más grande
+function textoEnCaja(ctx, s, e, cx, cy, maxW, maxH) {
+  const prueba = lineas => {
+    const w = Math.max(...lineas.map(l => ancho(ctx, l, e, e.px)));
+    const alto = e.px * 0.72 + (lineas.length - 1) * e.px * 1.05;
+    return { lineas, px: e.px * Math.min(1, maxW / w, maxH / alto) };
+  };
+  let mejor = prueba([s]);
+  const i = s.lastIndexOf(' ');
+  if (i > 0) { const dos = prueba([s.slice(0, i), s.slice(i + 1)]); if (dos.px > mejor.px * 1.15) mejor = dos; }
+  const { lineas, px } = mejor, n = lineas.length;
+  const y0 = cy + px * 0.36 - (n - 1) * px * 1.05 / 2;
+  lineas.forEach((l, j) => escribir(ctx, l, e, px, cx - ancho(ctx, l, e, px) / 2, y0 + j * px * 1.05));
 }
 const up = s => (s || '').toString().toUpperCase().trim();
 const precio = (mon, v) => { v = (v ?? '').toString().trim(); return v ? `${up(mon)} ${v}`.trim() : ''; };
@@ -120,7 +144,15 @@ const E = {
   c_uni:   { w: 700, px: 244.8, color: AZUL, ref: 'UNIDAD U$S 8', b: 1744 },
   c_cant:  { w: 900, px: 282.2, color: BLANCO, track: -25, ref: '2X', b: 2161 },
   c_pre:   { w: 900, px: 282.2, color: BLANCO, ref: 'U$S 12', b: 2514 },
+  // Mecánica de la promo (3x2, 4x3, 2x25% OFF…) y "antes" debajo del recuadro rojo
+  mec:     { w: 900, px: 400, color: AZUL },
+  m_orot:  { w: 700, px: 215, color: BLANCO, track: 140, ref: 'OFERTA', b: 1800 },
+  m_opre:  { w: 900, px: 445, color: BLANCO, ref: 'U$S 28', b: 2255 },
+  m_arot:  { w: 500, px: 190, color: AZUL, ref: 'ANTES', b: 2600 },
+  m_apre:  { w: 800, px: 215, color: AZUL, ref: 'U$S 68', b: 2600 },
 };
+// Leyenda al pie (itálica, a la izquierda del logo)
+const PIE = { px: 150, color: AZUL, cx: 3000, maxW: 3500, b: 3080 };
 
 // ---------- animación ----------
 // t = null -> imagen fija. t en segundos -> cuadro del video de 15 s.
@@ -142,6 +174,8 @@ function an(t, key) {
     case 'titulo':   { const p = easeOut(P(0.7, 0.8)); o = { a: p, dx: (1 - p) * 450, s: 1 }; break; }
     case 'sub':      { const p = easeOut(P(0.95, 0.8)); o = { a: p, dx: (1 - p) * 450, s: 1 }; break; }
     case 'caja1':    { const p = easeBack(P(1.5, 0.6)); o = { a: clamp(P(1.5, 0.3)), s: 0.6 + 0.4 * p }; break; }
+    case 'pie':      { const p = easeOut(P(2.6, 0.8)); o = { a: p, dy: (1 - p) * 120, s: 1 }; break; }
+    case 'caja3':    { const p = easeBack(P(2.6, 0.6)); o = { a: clamp(P(2.6, 0.25)), s: (0.4 + 0.6 * p) * pulso(5.4) * pulso(9.0), rot: 0 }; break; }
     case 'caja2':    { const p = easeBack(P(2.0, 0.7)); o = { a: clamp(P(2.0, 0.3)), s: (0.5 + 0.5 * p) * pulso(4.6) * pulso(8.2) }; break; }
     default:
       if (key.startsWith('promo')) {
@@ -230,17 +264,47 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   if (P === 'antes') {
     const b1 = { x: 2595, y: 1579, w: 2278, h: 485, r: 20, stroke: AZUL, lw: 7 };
     const b2 = { x: 2598, y: 2112, w: 2274, h: 480, r: 20, fill: ROJO };
+    const mec = (d.mecanica || '').trim();
+    // con mecánica, un recuadro blanco pisa el borde izquierdo del rojo y el texto del rojo se corre a la derecha
+    let b3 = null, ox = 3659, ow = b2.w - 160;
+    if (mec) {
+      const w3 = Math.max(600, Math.min(1150, ancho(ctx, mec, E.mec, 330) + 150));
+      b3 = { x: 2030, y: 2060, w: w3, h: 584, r: 22, fill: BLANCO, stroke: AZUL, lw: 7 };
+      const izq = b3.x + b3.w + 40, der = b2.x + b2.w - 70;
+      ox = (izq + der) / 2; ow = der - izq;
+    }
     capa(ctx, an(t, 'caja1'), b1.x + b1.w / 2, b1.y + b1.h / 2, () => {
       caja(ctx, b1);
-      fila(ctx, [{ s: up(d.rotAntes), e: E.a_rot }, { s: precio(d.moneda, d.antes), e: E.a_pre }], 3748, b1.w - 160, 178);
+      fila(ctx, [{ s: up(d.rotAntes), e: E.a_rot }, { s: precio(d.moneda, d.antes), e: E.a_pre, tachar: d.tachar }], 3748, b1.w - 160, 178);
     });
     capa(ctx, an(t, 'caja2'), b2.x + b2.w / 2, b2.y + b2.h / 2, () => {
       caja(ctx, b2);
-      fila(ctx, [{ s: up(d.rotOferta), e: E.o_rot }, { s: precio(d.moneda, d.oferta), e: E.o_pre }], 3659, b2.w - 160, 111);
+      fila(ctx, [{ s: up(d.rotOferta), e: E.o_rot }, { s: precio(d.moneda, d.oferta), e: E.o_pre }], ox, ow, 111);
+    });
+    if (b3) capa(ctx, an(t, 'caja3'), b3.x + b3.w / 2, b3.y + b3.h / 2, () => {
+      caja(ctx, b3);
+      textoEnCaja(ctx, mec, E.mec, b3.x + b3.w / 2, b3.y + b3.h / 2, b3.w - 110, b3.h - 150);
     });
   } else if (P === 'destacada') {
+    const mec = (d.mecanica || '').trim();
     const b1 = { x: 2146, y: 1443, w: 1017, h: 558, r: 22, fill: BLANCO, stroke: AZUL, lw: 6 };
     const b2 = { x: 2743, y: 1526, w: 2420, h: 1107, r: 92, fill: ROJO };
+    if (mec) {
+      // como en los carteles de referencia: la mecánica va en el recuadro blanco y el "antes" debajo del rojo
+      const b2m = { ...b2, h: 840, r: 80 };
+      capa(ctx, an(t, 'caja2'), b2m.x + b2m.w / 2, b2m.y + b2m.h / 2, () => {
+        caja(ctx, b2m);
+        fila(ctx, [{ s: up(d.rotOferta), e: E.m_orot }], 3979, b2m.w - 200);
+        fila(ctx, [{ s: precio(d.moneda, d.oferta), e: E.m_opre }], 3982, b2m.w - 180);
+      });
+      capa(ctx, an(t, 'caja1'), b1.x + b1.w / 2, b1.y + b1.h / 2, () => {
+        caja(ctx, b1);
+        textoEnCaja(ctx, mec, E.mec, b1.x + b1.w / 2, b1.y + b1.h / 2, b1.w - 110, b1.h - 140);
+      });
+      const pa = precio(d.moneda, d.antes);
+      if (pa) capa(ctx, an(t, 'caja3'), 3953, 2530, () =>
+        fila(ctx, [{ s: up(d.rotAntes), e: E.m_arot }, { s: pa, e: E.m_apre, tachar: d.tachar }], 3953, 2300, 60));
+    } else {
     // en el PSD el recuadro blanco ("antes") va por encima del rojo
     capa(ctx, an(t, 'caja2'), b2.x + b2.w / 2, b2.y + b2.h / 2, () => {
       caja(ctx, b2);
@@ -250,13 +314,15 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
     capa(ctx, an(t, 'caja1'), b1.x + b1.w / 2, b1.y + b1.h / 2, () => {
       caja(ctx, b1);
       fila(ctx, [{ s: up(d.rotAntes), e: E.d_arot }], 2654, b1.w - 120);
-      fila(ctx, [{ s: precio(d.moneda, d.antes), e: E.d_apre }], 2659, b1.w - 120);
+      fila(ctx, [{ s: precio(d.moneda, d.antes), e: E.d_apre, tachar: d.tachar }], 2659, b1.w - 120);
     });
+    }
   } else if (P === 'cantidad') {
     const b1 = { x: 2782, y: 1419, w: 2116, h: 411, r: 20, stroke: AZUL, lw: 8 };
     capa(ctx, an(t, 'caja1'), b1.x + b1.w / 2, b1.y + b1.h / 2, () => {
       caja(ctx, b1);
-      fila(ctx, [{ s: `${up(d.rotUnidad)} ${precio(d.moneda, d.unidad)}`.trim(), e: E.c_uni }], 3851, b1.w - 140);
+      const pu = precio(d.moneda, d.unidad);
+      fila(ctx, [{ s: up(d.rotUnidad), e: E.c_uni }, { s: pu, e: E.c_uni, tachar: d.tachar }].filter(p => p.s), 3851, b1.w - 140, 70);
     });
     const promos = (d.promos || []).filter(p => (p.q || '').toString().trim() || (p.p || '').toString().trim());
     const n = Math.max(1, Math.min(4, promos.length));
@@ -275,6 +341,20 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   }
 
   ctx.restore();
+
+  // Leyenda al pie (todas las plantillas), pegada abajo como el logo
+  const pie = (d.pie || '').trim();
+  if (pie) {
+    ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
+    capa(ctx, an(t, 'pie'), PIE.cx, F.h - 3247 + PIE.b, () => {
+      let px = PIE.px; ctx.font = `italic 800 ${px}px Montserrat, Arial, sans-serif`;
+      px *= Math.min(1, PIE.maxW / ctx.measureText(pie).width);
+      ctx.font = `italic 800 ${px}px Montserrat, Arial, sans-serif`;
+      ctx.fillStyle = PIE.color; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(pie, PIE.cx, F.h - 3247 + PIE.b);
+    });
+    ctx.restore();
+  }
 
   // Marco rojo (siempre en los bordes del formato)
   ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
