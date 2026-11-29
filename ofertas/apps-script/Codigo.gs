@@ -111,100 +111,6 @@ function terminar(clave, id, meta) {
   return { ok: true, url: archivo.getUrl() };
 }
 
-// ---------- diseño de sellos de ocasión con IA (Gemini, plan gratuito de Google) ----------
-// La clave NO va en el código: se guarda en Configuración del proyecto → Propiedades del script,
-// con el nombre GEMINI_API_KEY (se saca gratis en https://aistudio.google.com/apikey, ver LEEME.md).
-// Si Google retira este modelo, el script busca solo otro modelo "flash" disponible.
-const MODELO_IA = 'gemini-2.5-flash';
-const ICONOS = ['acebo', 'flor', 'corbata', 'globos', 'sol', 'estrellas', 'emoji'];
-const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/';
-
-function disenarSello(clave, descripcion) {
-  revisarClave(clave);
-  descripcion = String(descripcion || '').trim().slice(0, 300);
-  if (!descripcion) throw new Error('Escribí para qué ocasión es el sello.');
-  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!key) throw new Error('Falta la clave de Gemini en el Apps Script (propiedad GEMINI_API_KEY).');
-
-  const propuesta = {
-    type: 'OBJECT',
-    required: ['nombre', 'l1', 'l2', 'c1', 'c2', 'acc', 'icono', 'emoji', 'estilo'],
-    properties: {
-      nombre: { type: 'STRING', description: 'Nombre corto para la lista, ej. "San Lorenzo Campeón"' },
-      l1: { type: 'STRING', description: 'Línea chica de arriba, 0 a 16 caracteres (puede ir vacía)' },
-      l2: { type: 'STRING', description: 'Línea grande, 3 a 12 caracteres' },
-      c1: { type: 'STRING', description: 'Color principal, hex #RRGGBB' },
-      c2: { type: 'STRING', description: 'Color principal más oscuro (degradé), hex #RRGGBB' },
-      acc: { type: 'STRING', description: 'Color de acento claro para la línea chica, hex #RRGGBB' },
-      icono: { type: 'STRING', enum: ICONOS },
-      emoji: { type: 'STRING', description: 'Un solo emoji si icono es "emoji"; si no, vacío' },
-      estilo: { type: 'STRING', enum: ['1', '2', '3'], description: '1 troquelado, 2 cinta, 3 estallido' },
-    },
-  };
-  const cuerpo = {
-    systemInstruction: { parts: [{ text:
-      'Diseñás stickers de ocasión especial para carteles de ofertas del Free Shop de Colonia Express (Uruguay/Argentina). ' +
-      'El sticker es un círculo, cinta o estrella con borde blanco, pegado sobre el cartel: una línea chica arriba (en mayúsculas, ' +
-      'color de acento) y una línea grande en blanco, cursiva y muy gruesa, sobre un degradé de c1 a c2. ' +
-      'Reglas: textos en español rioplatense, cortos y festivos; el blanco tiene que leerse bien sobre c1 y c2 (colores saturados u oscuros); ' +
-      'si la ocasión tiene colores propios (un club, una bandera) usalos; acc claro y que contraste con c2. ' +
-      'Ícono: elegí uno de la lista si encaja; si no, usá "emoji" con un emoji que la represente. ' +
-      'No uses escudos, logos ni marcas registradas: sólo colores y palabras.' }] },
-    contents: [{ role: 'user', parts: [{ text: 'Ocasión: ' + descripcion + '\nDame exactamente 3 propuestas distintas entre sí (textos, colores o estilo).' }] }],
-    generationConfig: {
-      temperature: 1,
-      responseMimeType: 'application/json',
-      responseSchema: { type: 'OBJECT', required: ['propuestas'], properties: { propuestas: { type: 'ARRAY', items: propuesta } } },
-    },
-  };
-  // Si un modelo no existe (404) o está al límite gratis (429), prueba con los otros modelos "flash" disponibles
-  let r = pedirGemini(MODELO_IA, cuerpo, key), probados = [MODELO_IA];
-  if (r.getResponseCode() === 404 || r.getResponseCode() === 429) {
-    const otros = modelosFlash(key).filter(function (m) { return probados.indexOf(m) < 0; }).slice(0, 4);
-    for (let i = 0; i < otros.length && (r.getResponseCode() === 404 || r.getResponseCode() === 429); i++) {
-      r = pedirGemini(otros[i], cuerpo, key); probados.push(otros[i]);
-    }
-  }
-  const j = JSON.parse(r.getContentText() || '{}');
-  if (r.getResponseCode() === 429) throw new Error('Gemini dice que se llegó al límite gratis (probé ' + probados.join(', ') + '). ' +
-    'Si recién hiciste varios pedidos, esperá un minuto. Detalle de Google: ' + String((j.error && j.error.message) || '').slice(0, 300));
-  if (r.getResponseCode() !== 200) throw new Error('Gemini respondió con error: ' + ((j.error && j.error.message) || r.getResponseCode()));
-  const cand = (j.candidates || [])[0];
-  if (!cand || !cand.content) throw new Error('Gemini no quiso diseñar ese sello. Probá describirlo de otra forma.');
-  const texto = (cand.content.parts || []).map(function (p) { return p.text || ''; }).join('');
-  const datos = JSON.parse(texto);
-  const hex = function (c, def) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : def; };
-  const propuestas = (datos.propuestas || []).slice(0, 3).map(function (p) {
-    const e = parseInt(p.estilo, 10);
-    return {
-      nombre: String(p.nombre || descripcion).slice(0, 40), l1: String(p.l1 || '').slice(0, 20), l2: String(p.l2 || '').slice(0, 16),
-      c1: hex(p.c1, '#2E6AC0'), c2: hex(p.c2, '#123A80'), acc: hex(p.acc, '#FFD86B'),
-      icono: ICONOS.indexOf(p.icono) >= 0 ? p.icono : 'estrellas', emoji: String(p.emoji || '').slice(0, 8),
-      estilo: [1, 2, 3].indexOf(e) >= 0 ? e : 1,
-    };
-  });
-  if (!propuestas.length) throw new Error('Gemini no devolvió propuestas.');
-  return { ok: true, propuestas: propuestas };
-}
-function pedirGemini(modelo, cuerpo, key) {
-  return UrlFetchApp.fetch(GEMINI + 'models/' + modelo + ':generateContent', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-goog-api-key': key }, payload: JSON.stringify(cuerpo),
-  });
-}
-function buscarModeloFlash(key) { return modelosFlash(key)[0] || null; }
-function modelosFlash(key) {
-  const r = UrlFetchApp.fetch(GEMINI + 'models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) return null;
-  const ms = (JSON.parse(r.getContentText()).models || []).filter(function (m) {
-    return /flash/.test(m.name) && !/image|tts|audio|live|exp|embed/.test(m.name) &&
-      (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0;
-  }).map(function (m) { return m.name.replace(/^models\//, ''); });
-  // primero los "flash" comunes (más nuevos primero), después los "lite"
-  const peso = function (m) { return (/lite/.test(m) ? 2 : 0) + (/preview/.test(m) ? 1 : 0); };
-  return ms.sort(function (a, b) { return peso(a) - peso(b) || (a < b ? 1 : -1); });
-}
-
 // ---------- auxiliares ----------
 function revisarClave(clave) {
   if (CLAVE && clave !== CLAVE) throw new Error('Clave incorrecta');
@@ -242,7 +148,6 @@ function htmlPuente() {
     '   for(var i=0;i<d.partes.length;i++){await run("parte",[d.clave,id,i,d.partes[i]]);barra((i+1)/(d.partes.length+1));}' +
     '   msg("Guardando y avisando por mail…");var r=await run("terminar",[d.clave,id,d.meta]);barra(1);msg("Listo ✓ Ya podés cerrar esta ventana.");resp(r);cerrar();' +
     ' }catch(e){msg("Error: "+e.message);resp({ok:false,error:e.message});}})();}' +
-    ' if(d.tipo==="sello"){msg("Diseñando el sello con IA…");barra(0.3);run("disenarSello",[d.clave,d.descripcion]).then(function(r){barra(1);msg("Listo ✓");resp(r);cerrar();}).catch(function(e){msg("Error: "+e.message);resp({ok:false,error:e.message});});}' +
     '});' +
     '</script></body></html>';
 }
@@ -251,7 +156,4 @@ function htmlPuente() {
 function probar() {
   Logger.log('Carpeta: ' + DriveApp.getFolderById(CARPETA).getName());
   Logger.log('Mails que quedan hoy: ' + MailApp.getRemainingDailyQuota());
-  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  Logger.log('Clave de Gemini cargada: ' + (key ? 'sí' : 'NO'));
-  if (key) Logger.log('Modelo de respaldo disponible: ' + buscarModeloFlash(key)); // también pide el permiso para conectarse a Gemini
 }

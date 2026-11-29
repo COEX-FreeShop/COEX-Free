@@ -44,10 +44,6 @@
   .colores label { display:flex; align-items:center; gap:6px; }
   .colores input[type=color] { width:38px; height:30px; border:1.5px solid var(--linea); border-radius:6px; padding:1px; background:#fff; }
   .nuevo-sello { border-top:1px dashed var(--linea); margin-top:12px; padding-top:4px; }
-  .propuestas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
-  .propuestas button { border:2px solid var(--linea); border-radius:10px; padding:4px; background:#fff; cursor:pointer; font:inherit; font-size:11px; font-weight:700; color:var(--azul); }
-  .propuestas button:hover, .propuestas button:focus-visible { border-color:var(--rojo); outline:0; }
-  .propuestas canvas { width:100%; display:block; }
   .plantillas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   .plantillas label { cursor:pointer; border:2px solid var(--linea); border-radius:10px; padding:6px; text-align:center; font-size:11.5px; font-weight:700; color:var(--azul); line-height:1.2; }
   .plantillas input { position:absolute; opacity:0; pointer-events:none; }
@@ -168,13 +164,12 @@
       </div>
       <div class="nuevo-sello">
         <p class="sub-tit">¿Otra ocasión? Creá un sello nuevo</p>
-        <label class="campo"><span>Describí la ocasión</span><input type="text" id="ia-desc" maxlength="300" autocomplete="off" placeholder="Ej.: San Lorenzo Campeón, Pascuas, Black Friday…"></label>
+        <label class="campo"><span>Nombre de la ocasión</span><input type="text" id="ia-desc" maxlength="60" autocomplete="off" placeholder="Ej.: San Lorenzo Campeón, Pascuas…"></label>
         <div class="botonera">
-          <button class="btn azul" id="b-ia" type="button">✨ Crear con IA (3 propuestas)</button>
-          <button class="btn sec" id="b-mano" type="button">Crear a mano</button>
+          <button class="btn sec" id="b-mano" type="button">Crear sello</button>
+          <button class="btn sec" id="b-subir-sello" type="button">Subir un diseño propio (PNG)</button>
         </div>
         <span class="estado" id="ia-estado" aria-live="polite"></span>
-        <div class="propuestas" id="propuestas" role="radiogroup" aria-label="Propuestas de sello" hidden></div>
       </div>
       <div id="sello-imagen" hidden>
         <label class="btn sec chico" for="sello-archivo">Subir logo o imagen (PNG sin fondo)</label>
