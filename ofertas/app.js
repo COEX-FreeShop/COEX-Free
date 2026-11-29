@@ -1,10 +1,10 @@
-import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS } from './render.js';
+import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio } from './render.js';
 import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
 
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
-const CLAVE_LS = 'coex-ofertas-v1', FOTO_LS = 'coex-ofertas-foto-v1', CONF_LS = 'coex-ofertas-conf-v1';
+const CLAVE_LS = 'coex-ofertas-v1', FOTO_LS = 'coex-ofertas-foto-v1', CONF_LS = 'coex-ofertas-conf-v1', SELLO_LS = 'coex-ofertas-sello-v1';
 const $ = s => document.querySelector(s);
 
 const INICIAL = {
@@ -12,6 +12,7 @@ const INICIAL = {
   antes: '34', oferta: '28', rotAntes: 'Antes', rotOferta: 'Oferta',
   rotUnidad: 'Unidad', unidad: '8',
   mecanica: '', tachar: false, pie: '',
+  sello: 'bolsa', selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
   promos: [{ q: '2', p: '12' }, { q: '3', p: '18' }, { q: '4', p: '20' }, { q: '', p: '' }],
   foto: { zoom: 1, dx: 0, dy: 0 }, modoFondo: 'ia',
 };
@@ -41,10 +42,11 @@ function redibujar() {
   if (pedido) return; pedido = true;
   requestAnimationFrame(() => {
     pedido = false;
-    const cv = $('#vista'); const F = FORMATOS[vistaFmt];
+    const fmt = vistaFmt === 'pantalla' ? 'pantalla' : D.tamano;
+    const cv = $('#vista'); const F = FORMATOS[fmt];
     const w = 1600, h = Math.round(w * F.h / DW);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    dibujar(cv.getContext('2d'), D, vistaFmt, null, producto);
+    dibujar(cv.getContext('2d'), D, fmt, null, producto);
   });
 }
 function miniaturas() {
@@ -64,6 +66,8 @@ function volcarFormulario() {
   document.querySelectorAll('[data-c]').forEach(i => { i.checked = !!D[i.dataset.c]; });
   document.querySelector(`input[name=plantilla][value=${D.plantilla}]`).checked = true;
   document.querySelector(`input[name=fondo][value=${D.modoFondo}]`).checked = true;
+  (document.querySelector(`input[name=tamano][value="${D.tamano}"]`) || {}).checked = true;
+  $('#sello').value = D.sello; mostrarSello(); notaImp();
   $('#promos').innerHTML = '';
   D.promos.forEach((p, i) => {
     const f = document.createElement('div'); f.className = 'promo-fila';
@@ -89,6 +93,8 @@ document.addEventListener('input', e => {
   else if (t.dataset.c) { D[t.dataset.c] = t.checked; miniDebounce(); }
   else if (t.dataset.pi) { D.promos[+t.dataset.pi][t.dataset.pk] = t.value; }
   else if (t.name === 'plantilla') { D.plantilla = t.value; mostrarSegunPlantilla(); }
+  else if (t.name === 'tamano') { D.tamano = t.value; notaImp(); verFormato('impresion'); }
+  else if (t.id === 'sello') { D.sello = t.value; mostrarSello(); miniDebounce(); }
   else if (t.id === 'f-zoom') D.foto.zoom = t.value / 100;
   else if (t.id === 'f-dx') D.foto.dx = +t.value;
   else if (t.id === 'f-dy') D.foto.dy = +t.value;
@@ -101,6 +107,23 @@ document.addEventListener('change', e => {
   if (e.target.name === 'fondo') { D.modoFondo = e.target.value; notaFondo(); guardar(); if (fuente) procesar(); }
 });
 $('#b-centrar').onclick = () => { D.foto = { zoom: 1, dx: 0, dy: 0 }; volcarFormulario(); guardar(); invalidarVideo(); redibujar(); };
+
+function mostrarSello() {
+  $('#sello-texto').hidden = D.sello !== 'texto';
+  $('#sello-imagen').hidden = D.sello !== 'imagen';
+}
+function notaImp() {
+  const F = FORMATOS[D.tamano] || FORMATOS['15x10'];
+  $('#nota-imp').textContent = `Tamaño exacto ${F.nombre}. Al imprimir elegí ese tamaño de papel y escala 100 % (sin márgenes).`;
+}
+$('#sello').innerHTML = Object.entries(SELLOS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+$('#sello-archivo').onchange = e => intentar(async () => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = await blobAImagen(f); const c = recortar(aCanvas(img, 900));
+  ponerSelloPropio(c);
+  try { localStorage.setItem(SELLO_LS, c.toDataURL('image/png')); } catch (_) { }
+  invalidarVideo(); redibujar(); miniaturas(); estado('Logo cargado ✓', 'ok');
+});
 
 // ---------- pestañas de vista ----------
 function verFormato(f) {
@@ -185,20 +208,27 @@ lienzo.addEventListener('drop', e => {
 
 // ---------- impresión y PDF ----------
 const nombreArchivo = ext => `oferta_${(D.titulo + ' ' + D.sub).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'producto'}_${new Date().toISOString().slice(0, 10)}.${ext}`;
-const IMP_ANCHO = 2362; // 15 cm a 400 ppp
+const IMP_PPP = 400;
+const impAncho = () => Math.round(FORMATOS[D.tamano].mm[0] / 25.4 * IMP_PPP);
 
 $('#b-imprimir').onclick = async () => {
   const img = $('#img-imp');
-  img.src = renderFijo('impresion', IMP_ANCHO).toDataURL('image/jpeg', 0.95);
+  const [w, h] = FORMATOS[D.tamano].mm;
+  img.src = renderFijo(D.tamano, impAncho()).toDataURL('image/jpeg', 0.95);
   await img.decode();
+  document.documentElement.style.setProperty('--imp-w', w + 'mm'); document.documentElement.style.setProperty('--imp-h', h + 'mm');
+  let pg = document.getElementById('estilo-pagina');
+  if (!pg) { pg = document.createElement('style'); pg.id = 'estilo-pagina'; document.head.append(pg); }
+  pg.textContent = `@page { size:${w}mm ${h}mm; margin:0; }`;
   window.print();
 };
 $('#b-pdf').onclick = () => intentar(async () => {
   estado('Armando el PDF…');
   const { jsPDF } = await import(JSPDF);
-  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [150, 100], compress: true });
-  pdf.addImage(renderFijo('impresion', IMP_ANCHO).toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 150, 100);
-  pdf.save(nombreArchivo('pdf'));
+  const [w, h] = FORMATOS[D.tamano].mm;
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [w, h], compress: true });
+  pdf.addImage(renderFijo(D.tamano, impAncho()).toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, w, h);
+  pdf.save(nombreArchivo(`${D.tamano}.pdf`));
   estado('PDF descargado ✓', 'ok');
 });
 $('#b-jpg').onclick = () => {
@@ -321,6 +351,7 @@ $('#f-obs').addEventListener('input', e => { D.observaciones = e.target.value; g
 
 function resumenPrecios() {
   const m = D.moneda;
+  if (D.plantilla === 'generica' || D.plantilla === 'marca') return `${D.mecanica || 'Oferta'}`;
   if (D.plantilla === 'cantidad') return `${D.rotUnidad} ${m} ${D.unidad} · ` + D.promos.filter(p => p.q || p.p).map(p => `${p.q}x ${m} ${p.p}`).join(' · ');
   return (D.mecanica ? `${D.mecanica} · ` : '') + `${D.rotAntes} ${m} ${D.antes}${D.tachar ? ' (tachado)' : ''} · ${D.rotOferta} ${m} ${D.oferta}`;
 }
@@ -351,6 +382,9 @@ $('#b-reset').onclick = async () => {
     await cargarRecursos();
     try { const g = JSON.parse(localStorage.getItem(CLAVE_LS) || 'null'); if (g) D = { ...structuredClone(INICIAL), ...g }; } catch (_) { }
     while (D.promos.length < 4) D.promos.push({ q: '', p: '' });
+    const sp = localStorage.getItem(SELLO_LS);
+    if (sp) ponerSelloPropio(await blobAImagen(await (await fetch(sp)).blob()));
+    if (!FORMATOS[D.tamano] || D.tamano === 'pantalla') D.tamano = '15x10';
     const f = localStorage.getItem(FOTO_LS);
     producto = marcar(f ? await blobAImagen(await (await fetch(f)).blob()) : await ejemploProducto());
     const c = conf(); $('#c-url').value = c.url || ''; $('#c-clave').value = c.clave || '';

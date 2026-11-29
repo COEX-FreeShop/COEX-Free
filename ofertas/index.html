@@ -8,7 +8,7 @@
 <link rel="icon" href="assets/bolsa.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;0,800;0,900;1,700;1,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,700;0,800;0,900;1,700;1,800;1,900&display=swap">
 <style>
   :root {
     --azul:#325A9D; --rojo:#C53030; --mesa:#e3e8ef; --tinta:#1d2b3d; --suave:#5d6b7e; --ok:#1f7a4d; --linea:#c5d0de;
@@ -49,7 +49,7 @@
 
   .campo { display:block; margin:8px 0; }
   .campo > span { display:block; font-size:12px; font-weight:700; color:var(--suave); margin-bottom:3px; }
-  input[type=text], input[type=url], input[type=password], input[type=email] { width:100%; font:inherit; font-size:16px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; background:#fff; }
+  select, input[type=text], input[type=url], input[type=password], input[type=email] { width:100%; font:inherit; font-size:16px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; background:#fff; }
   input[type=date] { width:100%; font:inherit; font-size:15px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:8px 8px; background:#fff; }
   textarea { width:100%; font:inherit; font-size:15px; color:var(--tinta); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; resize:vertical; }
   textarea:focus { border-color:var(--azul); outline:0; box-shadow:0 0 0 3px rgba(50,90,157,.15); }
@@ -97,12 +97,11 @@
 
   /* ---------- impresión: sólo la tarjeta de 15 × 10 cm ---------- */
   #impresion { display:none; }
-  @page { size:150mm 100mm; margin:0; }
   @media print {
     html, body { background:#fff; }
     body > *:not(#impresion) { display:none !important; }
-    #impresion { display:block; width:150mm; height:100mm; overflow:hidden; }
-    #impresion img { width:150mm; height:100mm; display:block; }
+    #impresion { display:block; width:var(--imp-w,150mm); height:var(--imp-h,100mm); overflow:hidden; }
+    #impresion img { width:var(--imp-w,150mm); height:var(--imp-h,100mm); display:block; }
   }
 </style>
 </head>
@@ -125,14 +124,29 @@
         <label><input type="radio" name="plantilla" value="antes"><canvas width="320" height="180" data-mini="antes"></canvas>Antes / Oferta</label>
         <label><input type="radio" name="plantilla" value="destacada"><canvas width="320" height="180" data-mini="destacada"></canvas>Oferta destacada</label>
         <label><input type="radio" name="plantilla" value="cantidad"><canvas width="320" height="180" data-mini="cantidad"></canvas>Promo por cantidad</label>
+        <label><input type="radio" name="plantilla" value="generica"><canvas width="320" height="180" data-mini="generica"></canvas>Genérica (3x2, 50% OFF)</label>
+        <label><input type="radio" name="plantilla" value="marca"><canvas width="320" height="180" data-mini="marca"></canvas>Con marca</label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="t-sello">
+      <h2 id="t-sello">Ocasión especial</h2>
+      <label class="campo"><span>Ícono de arriba a la izquierda</span><select id="sello"></select></label>
+      <div id="sello-texto" class="dos" hidden>
+        <label class="campo"><span>Línea de arriba</span><input type="text" data-k="selloL1" maxlength="20" autocomplete="off" placeholder="Ej.: Especial"></label>
+        <label class="campo"><span>Línea grande</span><input type="text" data-k="selloL2" maxlength="14" autocomplete="off" placeholder="Ej.: Pascuas"></label>
+      </div>
+      <div id="sello-imagen" hidden>
+        <label class="btn sec chico" for="sello-archivo">Subir logo o imagen (PNG sin fondo)</label>
+        <input type="file" id="sello-archivo" accept="image/*" hidden>
       </div>
     </section>
 
     <section class="panel" aria-labelledby="t-textos">
       <h2 id="t-textos">2 · Producto y precios</h2>
-      <label class="campo"><span>Marca / nombre</span><input type="text" data-k="titulo" autocomplete="off"></label>
-      <label class="campo"><span>Descripción</span><input type="text" data-k="sub" autocomplete="off"></label>
-      <div class="tres">
+      <label class="campo" data-solo="antes destacada cantidad marca"><span>Marca / nombre</span><input type="text" data-k="titulo" autocomplete="off"></label>
+      <label class="campo" data-solo="antes destacada cantidad marca"><span>Descripción</span><input type="text" data-k="sub" autocomplete="off"></label>
+      <div class="tres" data-solo="antes destacada cantidad">
         <label class="campo"><span>Moneda</span><input type="text" data-k="moneda" autocomplete="off"></label>
         <div data-solo="antes destacada" style="display:contents">
           <label class="campo"><span>Precio antes</span><input type="text" data-k="antes" inputmode="decimal" autocomplete="off"></label>
@@ -147,11 +161,11 @@
         <label class="campo"><span>Rótulo precio anterior</span><input type="text" data-k="rotAntes" autocomplete="off"></label>
         <label class="campo"><span>Rótulo precio oferta</span><input type="text" data-k="rotOferta" autocomplete="off"></label>
       </div>
-      <div data-solo="antes destacada">
-        <label class="campo"><span>Mecánica de la promo (opcional) — ej. 3x2, 4x3, 2x25% OFF</span><input type="text" data-k="mecanica" autocomplete="off" placeholder="Vacío = sin recuadro" list="mecanicas"></label>
-        <datalist id="mecanicas"><option value="3x2"><option value="4x3"><option value="2x1"><option value="2x25% OFF"><option value="2da al 50%"></datalist>
+      <div data-solo="antes destacada generica marca">
+        <label class="campo"><span>Mecánica de la promo (opcional en las de precio) — ej. 3x2, 4x3, 2x25% OFF</span><input type="text" data-k="mecanica" autocomplete="off" placeholder="Vacío = sin recuadro" list="mecanicas"></label>
+        <datalist id="mecanicas"><option value="3x2"><option value="4x3"><option value="2x1"><option value="2x25% OFF"><option value="50% OFF"><option value="2da al 50%"></datalist>
       </div>
-      <label class="tilde"><input type="checkbox" data-c="tachar"><span data-solo="antes destacada">Tachar el precio anterior</span><span data-solo="cantidad">Tachar el precio por unidad</span></label>
+      <label class="tilde" data-solo="antes destacada cantidad"><input type="checkbox" data-c="tachar"><span data-solo="antes destacada">Tachar el precio anterior</span><span data-solo="cantidad">Tachar el precio por unidad</span></label>
       <div data-solo="cantidad">
         <p class="sub-tit">Promociones (dejá vacía una fila para sacar ese recuadro)</p>
         <div class="promo-fila" style="font-size:11px;font-weight:700;color:var(--suave)"><span>Cantidad</span><span>Precio total</span></div>
@@ -161,8 +175,9 @@
       <datalist id="pies"><option value="Promoción válida hasta el 31/12/2026 o hasta agotar stock"><option value="Promoción por próximo vencimiento"><option value="Hasta agotar stock"></datalist>
     </section>
 
-    <section class="panel" aria-labelledby="t-foto">
+    <section class="panel" aria-labelledby="t-foto" data-solo="antes destacada cantidad marca">
       <h2 id="t-foto">3 · Foto del producto</h2>
+      <label class="tilde" data-solo="marca"><input type="checkbox" data-c="fotoMarca">Mostrar la foto al costado</label>
       <div class="botonera">
         <button class="btn azul" id="b-google" type="button">Buscar en Google</button>
         <label class="btn sec" for="archivo">Subir / sacar foto</label>
@@ -206,7 +221,7 @@
   <div class="col-vista">
     <div class="pestanas" role="tablist" aria-label="Formato de la vista previa">
       <button role="tab" id="v-pantalla" aria-selected="true" type="button">Pantalla 16:9</button>
-      <button role="tab" id="v-impresion" aria-selected="false" type="button">Tarjeta 15 × 10 cm</button>
+      <button role="tab" id="v-impresion" aria-selected="false" type="button">Tarjeta impresa</button>
     </div>
     <div class="lienzo" id="lienzo">
       <canvas id="vista" width="1600" height="900" aria-label="Vista previa de la tarjeta"></canvas>
@@ -215,12 +230,17 @@
 
     <div class="salidas">
       <section class="panel" aria-labelledby="t-imp">
-        <h2 id="t-imp">Imprimir 10 × 15</h2>
+        <h2 id="t-imp">Imprimir</h2>
+        <div class="segmentos" role="radiogroup" aria-label="Tamaño de la tarjeta" style="margin-bottom:10px">
+          <label><input type="radio" name="tamano" value="15x10">15 × 10</label>
+          <label><input type="radio" name="tamano" value="12x10">12 × 10</label>
+          <label><input type="radio" name="tamano" value="10x8">10 × 8</label>
+        </div>
         <div class="botonera">
           <button class="btn" id="b-imprimir" type="button">Imprimir</button>
           <button class="btn sec" id="b-pdf" type="button">Descargar PDF</button>
         </div>
-        <p class="nota">Tamaño exacto 15 × 10 cm. Al imprimir elegí papel 10×15 y escala 100 % (sin márgenes).</p>
+        <p class="nota" id="nota-imp"></p>
         <button class="enlace" id="b-jpg" type="button" style="margin-top:8px">Descargar imagen para pantalla (JPG 16:9)</button>
       </section>
       <section class="panel" aria-labelledby="t-vid">
