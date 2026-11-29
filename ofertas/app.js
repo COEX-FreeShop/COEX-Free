@@ -12,7 +12,7 @@ const INICIAL = {
   antes: '34', oferta: '28', rotAntes: 'Antes', rotOferta: 'Oferta',
   rotUnidad: 'Unidad', unidad: '8',
   mecanica: '', tachar: false, pie: '',
-  sello: 'bolsa', selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
+  sello: 'bolsa', selloEstilo: '1', selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
   promos: [{ q: '2', p: '12' }, { q: '3', p: '18' }, { q: '4', p: '20' }, { q: '', p: '' }],
   foto: { zoom: 1, dx: 0, dy: 0 }, modoFondo: 'ia',
 };
@@ -94,6 +94,7 @@ document.addEventListener('input', e => {
   else if (t.dataset.pi) { D.promos[+t.dataset.pi][t.dataset.pk] = t.value; }
   else if (t.name === 'plantilla') { D.plantilla = t.value; mostrarSegunPlantilla(); }
   else if (t.name === 'tamano') { D.tamano = t.value; notaImp(); verFormato('impresion'); }
+  else if (t.name === 'selloEstilo') { D.selloEstilo = t.value; miniDebounce(); }
   else if (t.id === 'sello') { D.sello = t.value; mostrarSello(); miniDebounce(); }
   else if (t.id === 'f-zoom') D.foto.zoom = t.value / 100;
   else if (t.id === 'f-dx') D.foto.dx = +t.value;
@@ -111,6 +112,8 @@ $('#b-centrar').onclick = () => { D.foto = { zoom: 1, dx: 0, dy: 0 }; volcarForm
 function mostrarSello() {
   $('#sello-texto').hidden = D.sello !== 'texto';
   $('#sello-imagen').hidden = D.sello !== 'imagen';
+  $('#sello-estilo').hidden = ['bolsa', 'ninguno', 'imagen'].includes(D.sello);
+  (document.querySelector(`input[name=selloEstilo][value="${D.selloEstilo || 1}"]`) || {}).checked = true;
 }
 function notaImp() {
   const F = FORMATOS[D.tamano] || FORMATOS['15x10'];

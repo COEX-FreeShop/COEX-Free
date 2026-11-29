@@ -595,72 +595,112 @@ function corbata(ctx, x, y, s) {
   ctx.restore();
 }
 
+// Temas de cada ocasión: colores, textos y un ícono chico dibujado a mano
+const TEMAS = {
+  navidad: { c1: '#E63946', c2: '#9B1020', acc: '#FFE08A', l1: 'Oferta', l2: 'Navidad', icono: 'acebo' },
+  madre:   { c1: '#F0628F', c2: '#B5195A', acc: '#FFE3EC', l1: 'Elegidos para', l2: 'Mamá', icono: 'flor' },
+  padre:   { c1: '#2C6BC4', c2: '#0E3478', acc: '#FFD86B', l1: 'Día del', l2: 'Padre', icono: 'corbata' },
+  ninez:   { c1: '#8A4DF0', c2: '#4520A6', acc: '#FFE34D', l1: 'Día de la', l2: 'Niñez', icono: 'globos' },
+  verano:  { c1: '#FF9A1F', c2: '#E5530A', acc: '#FFF6C2', l1: 'Especiales de', l2: 'Verano', icono: 'sol' },
+  texto:   { c1: '#2E6AC0', c2: '#123A80', acc: '#FFD86B', l1: '', l2: '', icono: 'estrellas' },
+};
+export const ESTILOS_SELLO = { 1: 'Troquelado', 2: 'Cinta', 3: 'Estallido' };
+
+function icono(ctx, tipo, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (tipo === 'acebo') { hoja(ctx, -10, 0, Math.PI + 0.4, 0.9); hoja(ctx, 10, 0, -0.4, 0.9); bolita(ctx, -25, -10, 30, '#E53935'); bolita(ctx, 22, -14, 30, '#E53935'); bolita(ctx, 0, 14, 30, '#E53935'); }
+  else if (tipo === 'flor') { flor(ctx, 0, 0, 120, '#FFFFFF', '#FFB3CB'); corazon(ctx, 105, 70, 0.6, '#E8457A', true); }
+  else if (tipo === 'corbata') corbata(ctx, 0, -120, 0.75);
+  else if (tipo === 'globos') { globo(ctx, -60, -20, 70, '#FF4D6D'); globo(ctx, 55, -40, 62, '#22C55E'); estrella(ctx, 0, 60, 45, '#FFE34D', 0.2); }
+  else if (tipo === 'sol') sol(ctx, 0, 0, 85);
+  else estrella(ctx, 0, 0, 80, '#E63946', 0.15);
+  ctx.restore();
+}
+// Recorte blanco de sticker: el contorno se dibuja grueso en blanco, con sombra sobre el papel
+function recorte(ctx, camino, borde) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(30,30,40,.35)'; ctx.shadowBlur = 34; ctx.shadowOffsetX = 10; ctx.shadowOffsetY = 18;
+  camino(); ctx.lineJoin = 'round'; ctx.lineWidth = borde; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.restore();
+}
+function brillo(ctx, camino, cx, cy, r) {
+  ctx.save(); camino(); ctx.clip();
+  const g = ctx.createLinearGradient(cx - r, cy - r, cx + r * 0.3, cy + r * 0.3);
+  g.addColorStop(0, 'rgba(255,255,255,.32)'); g.addColorStop(0.45, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(cx - 2 * r, cy - 2 * r, 4 * r, 4 * r); ctx.restore();
+}
+function textoSello(ctx, l1, l2, T, cx, cy, maxW, px2) {
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+  const ajusta = (s, px, peso) => { ctx.font = `${peso} ${px}px Montserrat, Arial, sans-serif`; const w = ctx.measureText(s).width; if (w > maxW) { px *= maxW / w; ctx.font = `${peso} ${px}px Montserrat, Arial, sans-serif`; } return px; };
+  const px1 = l1 ? ajusta(l1, px2 * 0.42, '800') : 0;
+  const alto = (l1 ? px1 * 1.05 : 0) + px2 * 0.74;
+  let y = cy - alto / 2;
+  if (l1) { y += px1 * 0.75; ajusta(l1, px2 * 0.42, '800'); ctx.fillStyle = T.acc; ctx.fillText(l1.toUpperCase(), cx, y); y += px1 * 0.3; }
+  const p2 = ajusta(l2, px2, 'italic 900');
+  y += p2 * 0.74;
+  ctx.lineWidth = p2 * 0.14; ctx.strokeStyle = T.c2; ctx.strokeText(l2, cx, y);
+  ctx.fillStyle = '#fff'; ctx.fillText(l2, cx, y);
+  ctx.restore();
+}
+
 export function dibujarSello(ctx, tipo, d, cx, cy, r) {
   ctx.save();
-  if (tipo === 'navidad') {
-    disco(ctx, cx, cy, r, '#D32F2F', '#8E0A1F');
-    hoja(ctx, cx - 60, cy - r * 0.88, Math.PI + 0.35, 1.25); hoja(ctx, cx + 60, cy - r * 0.88, -0.35, 1.25);
-    hoja(ctx, cx - 30, cy - r * 0.92, -Math.PI / 2 - 0.9, 0.95); hoja(ctx, cx + 30, cy - r * 0.92, -Math.PI / 2 + 0.9, 0.95);
-    bolita(ctx, cx - 55, cy - r * 0.86, 34, '#E53935'); bolita(ctx, cx + 55, cy - r * 0.86, 34, '#E53935'); bolita(ctx, cx, cy - r * 0.98, 34, '#E53935');
-    rotulo(ctx, [{ s: 'Oferta', px: 250, fam: 'script' }, { s: 'Navidad', px: 250, fam: 'script' }], cx, cy, r, { dy: -40 });
-    // regalito
-    const gx = cx, gy = cy + r * 0.55;
-    ctx.fillStyle = '#fff'; ctx.fillRect(gx - 85, gy - 40, 170, 120); ctx.fillStyle = '#F6D77B'; ctx.fillRect(gx - 95, gy - 70, 190, 40);
-    ctx.fillStyle = '#D32F2F'; ctx.fillRect(gx - 16, gy - 70, 32, 150);
-    mono(ctx, gx, gy - 72, 0.35, '#D32F2F', '#7F0000');
-    for (const [x, y, rr] of [[-0.55, 0.3, 26], [0.6, 0.25, 22], [-0.45, -0.45, 18], [0.5, -0.5, 20]]) estrella(ctx, cx + x * r, cy + y * r, rr, '#fff', 0, 6);
-  } else if (tipo === 'madre') {
-    disco(ctx, cx, cy, r, '#D81B60', '#880E4F');
-    mono(ctx, cx, cy - r * 0.92, 0.85, '#F06292', '#AD1457');
-    rotulo(ctx, [{ s: 'Elegidos', px: 190, fam: 'script' }, { s: 'para', px: 120, fam: 'script' }, { s: 'Mamá', px: 240, fam: 'script' }], cx, cy, r, { dy: -10 });
-    corazon(ctx, cx, cy + r * 0.62, 1.0, '#fff');
-    flor(ctx, cx - r * 0.82, cy + r * 0.55, 140, '#FCE4EC', '#F48FB1'); flor(ctx, cx - r * 0.52, cy + r * 0.85, 105, '#FCE4EC', '#EC407A');
-    hoja(ctx, cx - r * 0.98, cy + r * 0.85, Math.PI - 0.6, 0.8);
-  } else if (tipo === 'padre') {
-    disco(ctx, cx, cy, r, '#1E5AA8', '#0B2E66');
-    rotulo(ctx, [{ s: 'Día del', px: 150, fam: 'sans', peso: 800 }, { s: 'Padre', px: 270, fam: 'script' }], cx, cy, r, { dy: -70 });
-    corbata(ctx, cx + r * 0.72, cy + r * 0.25, 0.9);
-    for (const [x, y, rr] of [[-0.6, -0.55, 30], [0.55, -0.6, 24], [-0.55, 0.55, 22]]) estrella(ctx, cx + x * r, cy + y * r, rr, '#F6D77B');
-    corazon(ctx, cx - 10, cy + r * 0.6, 0.9, '#F6D77B', true);
-  } else if (tipo === 'ninez') {
-    disco(ctx, cx, cy, r, '#2196F3', '#1A237E', ['#FFEB3B', '#FF9800']);
-    globo(ctx, cx - r * 0.78, cy - r * 0.78, 95, '#E53935'); globo(ctx, cx + r * 0.8, cy - r * 0.72, 80, '#43A047');
-    estrella(ctx, cx + r * 0.05, cy - r * 0.95, 85, '#FFEB3B', 0.2);
-    rotulo(ctx, [{ s: 'Día de la', px: 135, fam: 'sans', peso: 800 }, { s: 'Niñez', px: 230, fam: 'sans', color: '#FFEB3B', borde: '#E65100' }], cx, cy, r, { dy: -10 });
-    for (const [x, y, rr, c] of [[-0.62, 0.48, 40, '#FF4081'], [0.6, 0.5, 36, '#00E5FF'], [0, 0.7, 30, '#FFEB3B']]) estrella(ctx, cx + x * r, cy + y * r, rr, c, 0.4);
-  } else if (tipo === 'verano') {
-    disco(ctx, cx, cy, r, '#4FC3F7', '#0277BD');
-    // arena y olas
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, 7); ctx.clip();
-    ctx.fillStyle = '#29B6F6'; ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.45);
-    for (let i = 0; i <= 8; i++) ctx.quadraticCurveTo(cx - r + (i + 0.5) * r / 4, cy + r * (i % 2 ? 0.38 : 0.52), cx - r + (i + 1) * r / 4, cy + r * 0.45);
-    ctx.lineTo(cx + r, cy + r); ctx.lineTo(cx - r, cy + r); ctx.fill();
-    ctx.fillStyle = '#FFE082'; ctx.beginPath(); ctx.ellipse(cx, cy + r * 1.05, r * 1.1, r * 0.42, 0, 0, 7); ctx.fill();
+  if (tipo === 'imagen') {
+    if (selloPropio) { const iw = selloPropio.width, ih = selloPropio.height, s = Math.min(2 * r / iw, 2 * r / ih); ctx.drawImage(selloPropio, cx - iw * s / 2, cy - ih * s / 2, iw * s, ih * s); }
+    ctx.restore(); return;
+  }
+  const T = { ...TEMAS[tipo] };
+  if (!T.c1) { ctx.restore(); return; }
+  if (tipo === 'texto') { T.l1 = (d.selloL1 || '').trim(); T.l2 = (d.selloL2 || '').trim() || 'Oferta'; }
+  const estilo = +d.selloEstilo || 1;
+
+  if (estilo === 1) {
+    // Troquelado: silueta ondulada, borde blanco, apenas girado y con una esquina levantada
+    ctx.translate(cx, cy); ctx.rotate(-0.1); ctx.translate(-cx, -cy);
+    const R = r * 0.86, n = 11;
+    const camino = () => { ctx.beginPath(); for (let i = 0; i <= 220; i++) { const a = i / 220 * Math.PI * 2, rr = R * (1 + 0.055 * Math.cos(a * n)); ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.closePath(); };
+    recorte(ctx, camino, 70);
+    camino(); ctx.fillStyle = grad(ctx, cx, cy, R, T.c1, T.c2); ctx.fill();
+    ctx.save(); ctx.setLineDash([26, 22]); ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.8, 0, 7); ctx.stroke(); ctx.restore();
+    brillo(ctx, camino, cx, cy, R);
+    textoSello(ctx, T.l1, T.l2, T, cx, cy + 20, R * 1.45, 260);
+    icono(ctx, T.icono, cx + R * 0.7, cy - R * 0.78, 0.95);
+    // esquina despegada
+    const px = cx + R * 0.62, py = cy + R * 0.66;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(px - 120, py + 70); ctx.quadraticCurveTo(px - 10, py - 10, px + 70, py - 120); ctx.lineTo(px + 95, py + 95); ctx.closePath();
+    ctx.fillStyle = '#F3F1EC'; ctx.fill(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.moveTo(px - 120, py + 70); ctx.quadraticCurveTo(px - 10, py - 10, px + 70, py - 120); ctx.quadraticCurveTo(px - 70, py - 60, px - 120, py + 70);
+    const gp = ctx.createLinearGradient(px - 80, py - 80, px + 30, py + 30); gp.addColorStop(0, '#FFFFFF'); gp.addColorStop(1, '#CFCAC0');
+    ctx.fillStyle = gp; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 20; ctx.shadowOffsetX = -6; ctx.shadowOffsetY = -6; ctx.fill(); ctx.restore();
+  } else if (estilo === 2) {
+    // Cinta: etiqueta alargada en diagonal con puntas en V y una pestaña con el ícono
+    ctx.translate(cx + 40, cy - 30); ctx.rotate(-0.17);
+    const W = r * 2.3, H = r * 0.82, v = H * 0.32;
+    const camino = () => { ctx.beginPath(); ctx.moveTo(-W / 2, -H / 2); ctx.lineTo(W / 2, -H / 2); ctx.lineTo(W / 2 - v, 0); ctx.lineTo(W / 2, H / 2); ctx.lineTo(-W / 2, H / 2); ctx.lineTo(-W / 2 + v, 0); ctx.closePath(); };
+    const tab = () => { ctx.beginPath(); ctx.arc(-W * 0.3, -H / 2 - 10, H * 0.42, Math.PI, 0); ctx.closePath(); };
+    recorte(ctx, () => { tab(); }, 60); recorte(ctx, camino, 60);
+    tab(); ctx.fillStyle = T.acc; ctx.fill();
+    camino(); ctx.fillStyle = grad(ctx, 0, 0, H, T.c1, T.c2); ctx.fill();
+    ctx.save(); camino(); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,.12)';
+    for (let x = -W; x < W; x += 110) { ctx.beginPath(); ctx.moveTo(x, -H); ctx.lineTo(x + 50, -H); ctx.lineTo(x + 50 + H, H); ctx.lineTo(x + H, H); ctx.fill(); }
     ctx.restore();
-    sol(ctx, cx, cy - r * 0.9, 120);
-    rotulo(ctx, [{ s: 'Especiales de', px: 120, fam: 'sans', peso: 800 }, { s: 'Verano', px: 230, fam: 'sans', color: '#FFEB3B', borde: '#E65100' }], cx, cy, r, { dy: -30 });
-    // sombrilla
-    const ux = cx - r * 0.55, uy = cy + r * 0.55;
-    ctx.save(); ctx.translate(ux, uy); ctx.rotate(-0.35);
-    ctx.strokeStyle = '#5D4037'; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(0, -150); ctx.lineTo(0, 140); ctx.stroke();
-    const cs = ['#E53935', '#fff', '#E53935', '#fff'];
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, -150); ctx.arc(0, -40, 170, Math.PI + i * Math.PI / 4, Math.PI + (i + 1) * Math.PI / 4); ctx.closePath(); ctx.fillStyle = cs[i]; ctx.fill(); }
-    ctx.restore();
-    // pelota
-    const px = cx + r * 0.55, py = cy + r * 0.62, pr = 85;
-    ctx.save(); ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.clip();
-    ['#fff', '#E53935', '#FFEB3B', '#1E88E5', '#fff', '#43A047'].forEach((c, i) => { ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, pr, i * Math.PI / 3, (i + 1) * Math.PI / 3); ctx.fillStyle = c; ctx.fill(); });
-    ctx.restore(); ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.stroke();
-  } else if (tipo === 'texto') {
-    disco(ctx, cx, cy, r, '#2E5FA8', '#14336B', ['#E53935', '#9E1B1B']);
-    const l1 = (d.selloL1 || '').trim(), l2 = (d.selloL2 || '').trim();
-    const ls = []; if (l1) ls.push({ s: l1, px: 150, fam: 'sans', peso: 800 }); if (l2) ls.push({ s: l2, px: 250, fam: 'script' });
-    if (!ls.length) ls.push({ s: 'Oferta', px: 250, fam: 'script' });
-    rotulo(ctx, ls, cx, cy, r);
-    estrella(ctx, cx, cy - r * 0.62, 50, '#F6D77B'); estrella(ctx, cx - 120, cy - r * 0.55, 30, '#F6D77B'); estrella(ctx, cx + 120, cy - r * 0.55, 30, '#F6D77B');
-  } else if (tipo === 'imagen' && selloPropio) {
-    const iw = selloPropio.width, ih = selloPropio.height, s = Math.min(2 * r / iw, 2 * r / ih);
-    ctx.drawImage(selloPropio, cx - iw * s / 2, cy - ih * s / 2, iw * s, ih * s);
+    ctx.save(); ctx.setLineDash([22, 18]); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(255,255,255,.6)';
+    ctx.beginPath(); ctx.moveTo(-W / 2 + v + 30, -H / 2 + 34); ctx.lineTo(W / 2 - v - 30, -H / 2 + 34); ctx.moveTo(-W / 2 + v + 30, H / 2 - 34); ctx.lineTo(W / 2 - v - 30, H / 2 - 34); ctx.stroke(); ctx.restore();
+    textoSello(ctx, T.l1, T.l2, T, 30, 8, W - 2 * v - 140, 240);
+    icono(ctx, T.icono, -W * 0.3, -H / 2 - 60, 0.75);
+  } else {
+    // Estallido: estrella de muchas puntas con aro de color y borde blanco
+    ctx.translate(cx, cy); ctx.rotate(0.12); ctx.translate(-cx, -cy);
+    const R = r * 0.95, n = 20;
+    const camino = () => { ctx.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, rr = i % 2 ? R * 0.83 : R; ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } ctx.closePath(); };
+    recorte(ctx, camino, 56);
+    camino(); ctx.fillStyle = T.acc; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.72, 0, 7); ctx.fillStyle = grad(ctx, cx, cy, R, T.c1, T.c2); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R * 0.64, 0, 7); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke(); ctx.restore();
+    brillo(ctx, camino, cx, cy, R);
+    icono(ctx, T.icono, cx, cy - R * 0.4, 0.62);
+    textoSello(ctx, T.l1, T.l2, T, cx, cy + R * 0.1, R * 0.98, 230);
   }
   ctx.restore();
 }

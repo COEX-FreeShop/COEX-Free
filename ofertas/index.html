@@ -132,6 +132,14 @@
     <section class="panel" aria-labelledby="t-sello">
       <h2 id="t-sello">Ocasión especial</h2>
       <label class="campo"><span>Ícono de arriba a la izquierda</span><select id="sello"></select></label>
+      <div id="sello-estilo" hidden>
+        <p class="sub-tit">Estilo del sticker</p>
+        <div class="segmentos" role="radiogroup" aria-label="Estilo del sticker">
+          <label><input type="radio" name="selloEstilo" value="1">Troquelado</label>
+          <label><input type="radio" name="selloEstilo" value="2">Cinta</label>
+          <label><input type="radio" name="selloEstilo" value="3">Estallido</label>
+        </div>
+      </div>
       <div id="sello-texto" class="dos" hidden>
         <label class="campo"><span>Línea de arriba</span><input type="text" data-k="selloL1" maxlength="20" autocomplete="off" placeholder="Ej.: Especial"></label>
         <label class="campo"><span>Línea grande</span><input type="text" data-k="selloL2" maxlength="14" autocomplete="off" placeholder="Ej.: Pascuas"></label>
