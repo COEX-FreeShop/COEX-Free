@@ -21,6 +21,12 @@ const ORIGENES = ['https://coex-freeshop.github.io', 'http://localhost:8765'];
 // Gmail no deja adjuntar más de 25 MB; por encima de este tamaño se manda sólo el enlace
 const ADJUNTAR_HASTA_MB = 18;
 
+// Si están cargadas en Configuración del proyecto → Propiedades del script, se usan esas
+// (así al pegar una versión nueva del código no hay que volver a escribir la carpeta y el mail)
+const PROPS = PropertiesService.getScriptProperties();
+const CARPETA = PROPS.getProperty('CARPETA_ID') || CARPETA_ID;
+const MAILS = PROPS.getProperty('MAIL_DESTINO') || MAIL_DESTINO;
+
 // ---------------------------------------------------------------------------
 
 function doGet(e) {
@@ -37,7 +43,7 @@ function doGet(e) {
 // ---------- funciones que llama la ventanita (google.script.run) ----------
 function ping(clave) {
   revisarClave(clave);
-  return { ok: true, carpeta: DriveApp.getFolderById(CARPETA_ID).getName(), usuario: Session.getActiveUser().getEmail() };
+  return { ok: true, carpeta: DriveApp.getFolderById(CARPETA).getName(), usuario: Session.getActiveUser().getEmail() };
 }
 
 // El video llega en partes (base64) para no superar los límites de Apps Script
@@ -61,7 +67,7 @@ function terminar(clave, id, meta) {
   const b64 = partes.map(function (f) { return f.getBlob().getDataAsString(); }).join('');
   partes.forEach(function (f) { f.setTrashed(true); });
 
-  const carpeta = DriveApp.getFolderById(CARPETA_ID);
+  const carpeta = DriveApp.getFolderById(CARPETA);
   const nombre = String(meta.nombre || 'oferta.mp4').replace(/[\\/:*?"<>|]/g, '-');
   const video = Utilities.newBlob(Utilities.base64Decode(b64), meta.mime || 'video/mp4', nombre);
   const archivo = carpeta.createFile(video);
@@ -80,7 +86,7 @@ function terminar(clave, id, meta) {
   }
   const titulo = meta.titulo || nombre;
   MailApp.sendEmail({
-    to: MAIL_DESTINO,
+    to: MAILS,
     subject: 'Nuevo video de oferta para pantallas: ' + titulo + ' (del ' + pub + ' al ' + baja + ')',
     htmlBody:
       '<div style="font-family:Arial,sans-serif;color:#1d2b3d">' +
@@ -151,13 +157,17 @@ function disenarSello(clave, descripcion) {
       responseSchema: { type: 'OBJECT', required: ['propuestas'], properties: { propuestas: { type: 'ARRAY', items: propuesta } } },
     },
   };
-  let r = pedirGemini(MODELO_IA, cuerpo, key);
-  if (r.getResponseCode() === 404) {
-    const otro = buscarModeloFlash(key);
-    if (otro) r = pedirGemini(otro, cuerpo, key);
+  // Si un modelo no existe (404) o está al límite gratis (429), prueba con los otros modelos "flash" disponibles
+  let r = pedirGemini(MODELO_IA, cuerpo, key), probados = [MODELO_IA];
+  if (r.getResponseCode() === 404 || r.getResponseCode() === 429) {
+    const otros = modelosFlash(key).filter(function (m) { return probados.indexOf(m) < 0; }).slice(0, 4);
+    for (let i = 0; i < otros.length && (r.getResponseCode() === 404 || r.getResponseCode() === 429); i++) {
+      r = pedirGemini(otros[i], cuerpo, key); probados.push(otros[i]);
+    }
   }
   const j = JSON.parse(r.getContentText() || '{}');
-  if (r.getResponseCode() === 429) throw new Error('Se llegó al límite gratis de Gemini por ahora. Probá de nuevo en un rato o mañana.');
+  if (r.getResponseCode() === 429) throw new Error('Gemini dice que se llegó al límite gratis (probé ' + probados.join(', ') + '). ' +
+    'Si recién hiciste varios pedidos, esperá un minuto. Detalle de Google: ' + String((j.error && j.error.message) || '').slice(0, 300));
   if (r.getResponseCode() !== 200) throw new Error('Gemini respondió con error: ' + ((j.error && j.error.message) || r.getResponseCode()));
   const cand = (j.candidates || [])[0];
   if (!cand || !cand.content) throw new Error('Gemini no quiso diseñar ese sello. Probá describirlo de otra forma.');
@@ -182,14 +192,17 @@ function pedirGemini(modelo, cuerpo, key) {
     headers: { 'x-goog-api-key': key }, payload: JSON.stringify(cuerpo),
   });
 }
-function buscarModeloFlash(key) {
+function buscarModeloFlash(key) { return modelosFlash(key)[0] || null; }
+function modelosFlash(key) {
   const r = UrlFetchApp.fetch(GEMINI + 'models?pageSize=200', { headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return null;
   const ms = (JSON.parse(r.getContentText()).models || []).filter(function (m) {
-    return /flash/.test(m.name) && !/lite|image|tts|audio|live|preview|exp/.test(m.name) &&
+    return /flash/.test(m.name) && !/image|tts|audio|live|exp|embed/.test(m.name) &&
       (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0;
-  }).map(function (m) { return m.name.replace(/^models\//, ''); }).sort().reverse();
-  return ms[0] || null;
+  }).map(function (m) { return m.name.replace(/^models\//, ''); });
+  // primero los "flash" comunes (más nuevos primero), después los "lite"
+  const peso = function (m) { return (/lite/.test(m) ? 2 : 0) + (/preview/.test(m) ? 1 : 0); };
+  return ms.sort(function (a, b) { return peso(a) - peso(b) || (a < b ? 1 : -1); });
 }
 
 // ---------- auxiliares ----------
@@ -197,7 +210,7 @@ function revisarClave(clave) {
   if (CLAVE && clave !== CLAVE) throw new Error('Clave incorrecta');
 }
 function carpetaTemporal() {
-  const c = DriveApp.getFolderById(CARPETA_ID);
+  const c = DriveApp.getFolderById(CARPETA);
   const it = c.getFoldersByName('_temporal');
   return it.hasNext() ? it.next() : c.createFolder('_temporal');
 }
@@ -236,7 +249,7 @@ function htmlPuente() {
 
 // Ejecutá esta función una vez desde el editor para dar los permisos (Drive y Gmail)
 function probar() {
-  Logger.log('Carpeta: ' + DriveApp.getFolderById(CARPETA_ID).getName());
+  Logger.log('Carpeta: ' + DriveApp.getFolderById(CARPETA).getName());
   Logger.log('Mails que quedan hoy: ' + MailApp.getRemainingDailyQuota());
   const key = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   Logger.log('Clave de Gemini cargada: ' + (key ? 'sí' : 'NO'));
