@@ -606,9 +606,14 @@ const TEMAS = {
 };
 export const ESTILOS_SELLO = { 1: 'Troquelado', 2: 'Cinta', 3: 'Estallido' };
 
-function icono(ctx, tipo, x, y, s) {
+function icono(ctx, tipo, x, y, s, emoji) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  if (tipo === 'acebo') { hoja(ctx, -10, 0, Math.PI + 0.4, 0.9); hoja(ctx, 10, 0, -0.4, 0.9); bolita(ctx, -25, -10, 30, '#E53935'); bolita(ctx, 22, -14, 30, '#E53935'); bolita(ctx, 0, 14, 30, '#E53935'); }
+  if (tipo === 'emoji' && emoji) {
+    ctx.font = '190px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 8; ctx.fillText(emoji, 0, 8);
+  }
+  else if (tipo === 'acebo') { hoja(ctx, -10, 0, Math.PI + 0.4, 0.9); hoja(ctx, 10, 0, -0.4, 0.9); bolita(ctx, -25, -10, 30, '#E53935'); bolita(ctx, 22, -14, 30, '#E53935'); bolita(ctx, 0, 14, 30, '#E53935'); }
   else if (tipo === 'flor') { flor(ctx, 0, 0, 120, '#FFFFFF', '#FFB3CB'); corazon(ctx, 105, 70, 0.6, '#E8457A', true); }
   else if (tipo === 'corbata') corbata(ctx, 0, -120, 0.75);
   else if (tipo === 'globos') { globo(ctx, -60, -20, 70, '#FF4D6D'); globo(ctx, 55, -40, 62, '#22C55E'); estrella(ctx, 0, 60, 45, '#FFE34D', 0.2); }
@@ -649,7 +654,10 @@ export function dibujarSello(ctx, tipo, d, cx, cy, r) {
     if (selloPropio) { const iw = selloPropio.width, ih = selloPropio.height, s = Math.min(2 * r / iw, 2 * r / ih); ctx.drawImage(selloPropio, cx - iw * s / 2, cy - ih * s / 2, iw * s, ih * s); }
     ctx.restore(); return;
   }
-  const T = { ...TEMAS[tipo] };
+  // tipo: una ocasión fija, un sello guardado ('p:<id>') o directamente un tema (vista previa)
+  const T = typeof tipo === 'object' ? { ...tipo }
+    : String(tipo).startsWith('p:') ? { ...((d.sellosPropios || []).find(x => 'p:' + x.id === tipo) || {}) }
+    : { ...TEMAS[tipo] };
   if (!T.c1) { ctx.restore(); return; }
   if (tipo === 'texto') { T.l1 = (d.selloL1 || '').trim(); T.l2 = (d.selloL2 || '').trim() || 'Oferta'; }
   const estilo = +d.selloEstilo || 1;
@@ -665,7 +673,7 @@ export function dibujarSello(ctx, tipo, d, cx, cy, r) {
     ctx.beginPath(); ctx.arc(cx, cy, R * 0.8, 0, 7); ctx.stroke(); ctx.restore();
     brillo(ctx, camino, cx, cy, R);
     textoSello(ctx, T.l1, T.l2, T, cx, cy + 20, R * 1.45, 260);
-    icono(ctx, T.icono, cx + R * 0.7, cy - R * 0.78, 0.95);
+    icono(ctx, T.icono, cx + R * 0.7, cy - R * 0.78, 0.95, T.emoji);
     // esquina despegada
     const px = cx + R * 0.62, py = cy + R * 0.66;
     ctx.save(); ctx.beginPath(); ctx.moveTo(px - 120, py + 70); ctx.quadraticCurveTo(px - 10, py - 10, px + 70, py - 120); ctx.lineTo(px + 95, py + 95); ctx.closePath();
@@ -688,7 +696,7 @@ export function dibujarSello(ctx, tipo, d, cx, cy, r) {
     ctx.save(); ctx.setLineDash([22, 18]); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(255,255,255,.6)';
     ctx.beginPath(); ctx.moveTo(-W / 2 + v + 30, -H / 2 + 34); ctx.lineTo(W / 2 - v - 30, -H / 2 + 34); ctx.moveTo(-W / 2 + v + 30, H / 2 - 34); ctx.lineTo(W / 2 - v - 30, H / 2 - 34); ctx.stroke(); ctx.restore();
     textoSello(ctx, T.l1, T.l2, T, 30, 8, W - 2 * v - 140, 240);
-    icono(ctx, T.icono, -W * 0.3, -H / 2 - 60, 0.75);
+    icono(ctx, T.icono, -W * 0.3, -H / 2 - 60, 0.75, T.emoji);
   } else {
     // Estallido: estrella de muchas puntas con aro de color y borde blanco
     ctx.translate(cx, cy); ctx.rotate(0.12); ctx.translate(-cx, -cy);
@@ -699,8 +707,8 @@ export function dibujarSello(ctx, tipo, d, cx, cy, r) {
     ctx.beginPath(); ctx.arc(cx, cy, R * 0.72, 0, 7); ctx.fillStyle = grad(ctx, cx, cy, R, T.c1, T.c2); ctx.fill();
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R * 0.64, 0, 7); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke(); ctx.restore();
     brillo(ctx, camino, cx, cy, R);
-    icono(ctx, T.icono, cx, cy - R * 0.4, 0.62);
-    textoSello(ctx, T.l1, T.l2, T, cx, cy + R * 0.1, R * 0.98, 230);
+    icono(ctx, T.icono, cx, cy - R * 0.47, 0.5, T.emoji);
+    textoSello(ctx, T.l1, T.l2, T, cx, cy + R * 0.16, R * 0.98, 230);
   }
   ctx.restore();
 }

@@ -105,6 +105,78 @@ function terminar(clave, id, meta) {
   return { ok: true, url: archivo.getUrl() };
 }
 
+// ---------- diseño de sellos de ocasión con IA (Claude) ----------
+// La clave de la API NO va en el código: se guarda en Configuración del proyecto →
+// Propiedades del script, con el nombre ANTHROPIC_API_KEY (ver LEEME.md).
+const MODELO_IA = 'claude-opus-5-5';
+const ICONOS = ['acebo', 'flor', 'corbata', 'globos', 'sol', 'estrellas', 'emoji'];
+
+function disenarSello(clave, descripcion) {
+  revisarClave(clave);
+  descripcion = String(descripcion || '').trim().slice(0, 300);
+  if (!descripcion) throw new Error('Escribí para qué ocasión es el sello.');
+  const key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
+  if (!key) throw new Error('Falta la clave de la IA en el Apps Script (propiedad ANTHROPIC_API_KEY).');
+
+  const propuesta = {
+    type: 'object', additionalProperties: false,
+    required: ['nombre', 'l1', 'l2', 'c1', 'c2', 'acc', 'icono', 'emoji', 'estilo'],
+    properties: {
+      nombre: { type: 'string', description: 'Nombre corto para la lista, ej. "San Lorenzo Campeón"' },
+      l1: { type: 'string', description: 'Línea chica de arriba, 0 a 16 caracteres (puede ir vacía)' },
+      l2: { type: 'string', description: 'Línea grande, 3 a 12 caracteres' },
+      c1: { type: 'string', description: 'Color principal claro, hex #RRGGBB' },
+      c2: { type: 'string', description: 'Color principal oscuro (degradé), hex #RRGGBB' },
+      acc: { type: 'string', description: 'Color de acento claro para la línea chica y detalles, hex #RRGGBB' },
+      icono: { type: 'string', enum: ICONOS },
+      emoji: { type: 'string', description: 'Un solo emoji si icono = "emoji"; si no, vacío' },
+      estilo: { type: 'integer', enum: [1, 2, 3], description: '1 troquelado, 2 cinta, 3 estallido' },
+    },
+  };
+  const cuerpo = {
+    model: MODELO_IA,
+    max_tokens: 4000,
+    output_config: {
+      effort: 'low',
+      format: { type: 'json_schema', schema: {
+        type: 'object', additionalProperties: false, required: ['propuestas'],
+        properties: { propuestas: { type: 'array', items: propuesta } },
+      } },
+    },
+    fallbacks: 'default',
+    system:
+      'Diseñás stickers de ocasión especial para carteles de ofertas del Free Shop de Colonia Express (Uruguay/Argentina). ' +
+      'El sticker es un círculo/cinta/estrella con borde blanco, pegado sobre el cartel: una línea chica arriba (en mayúsculas, ' +
+      'color de acento) y una línea grande en blanco, cursiva y muy gruesa, sobre un degradé de dos colores. ' +
+      'Reglas: textos en español rioplatense, cortos y festivos; el blanco tiene que leerse bien sobre c1 y c2 (colores saturados o oscuros); ' +
+      'si la ocasión tiene colores propios (un club, una bandera, una marca) usalos; acc claro y que contraste con c2. ' +
+      'Ícono: elegí uno de la lista si encaja; si no, usá "emoji" con un emoji que la represente. ' +
+      'No uses escudos, logos ni marcas registradas, sólo colores y palabras.',
+    messages: [{ role: 'user', content: 'Ocasión: ' + descripcion + '\nDame exactamente 3 propuestas distintas entre sí (textos, colores o estilo).' }],
+  };
+  const r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+    payload: JSON.stringify(cuerpo),
+  });
+  const j = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() !== 200) throw new Error('La IA respondió con error: ' + ((j.error && j.error.message) || r.getResponseCode()));
+  if (j.stop_reason === 'refusal') throw new Error('La IA no quiso diseñar ese sello. Probá describirlo de otra forma.');
+  const texto = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+  const datos = JSON.parse(texto);
+  const hex = function (c, def) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : def; };
+  const propuestas = (datos.propuestas || []).slice(0, 3).map(function (p) {
+    return {
+      nombre: String(p.nombre || descripcion).slice(0, 40), l1: String(p.l1 || '').slice(0, 20), l2: String(p.l2 || '').slice(0, 16),
+      c1: hex(p.c1, '#2E6AC0'), c2: hex(p.c2, '#123A80'), acc: hex(p.acc, '#FFD86B'),
+      icono: ICONOS.indexOf(p.icono) >= 0 ? p.icono : 'estrellas', emoji: String(p.emoji || '').slice(0, 8),
+      estilo: [1, 2, 3].indexOf(p.estilo) >= 0 ? p.estilo : 1,
+    };
+  });
+  if (!propuestas.length) throw new Error('La IA no devolvió propuestas.');
+  return { ok: true, propuestas: propuestas };
+}
+
 // ---------- auxiliares ----------
 function revisarClave(clave) {
   if (CLAVE && clave !== CLAVE) throw new Error('Clave incorrecta');
@@ -142,6 +214,7 @@ function htmlPuente() {
     '   for(var i=0;i<d.partes.length;i++){await run("parte",[d.clave,id,i,d.partes[i]]);barra((i+1)/(d.partes.length+1));}' +
     '   msg("Guardando y avisando por mail…");var r=await run("terminar",[d.clave,id,d.meta]);barra(1);msg("Listo ✓ Ya podés cerrar esta ventana.");resp(r);cerrar();' +
     ' }catch(e){msg("Error: "+e.message);resp({ok:false,error:e.message});}})();}' +
+    ' if(d.tipo==="sello"){msg("Diseñando el sello con IA…");barra(0.3);run("disenarSello",[d.clave,d.descripcion]).then(function(r){barra(1);msg("Listo ✓");resp(r);cerrar();}).catch(function(e){msg("Error: "+e.message);resp({ok:false,error:e.message});});}' +
     '});' +
     '</script></body></html>';
 }
@@ -150,4 +223,6 @@ function htmlPuente() {
 function probar() {
   Logger.log('Carpeta: ' + DriveApp.getFolderById(CARPETA_ID).getName());
   Logger.log('Mails que quedan hoy: ' + MailApp.getRemainingDailyQuota());
+  Logger.log('Clave de IA cargada: ' + (PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') ? 'sí' : 'NO'));
+  UrlFetchApp.fetch('https://api.anthropic.com', { muteHttpExceptions: true }); // pide el permiso para conectarse a la IA
 }

@@ -40,6 +40,14 @@
   .panel h2 { margin:0 0 10px; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:var(--rojo); }
   .nota { margin:6px 0 0; font-size:12px; color:var(--suave); line-height:1.45; }
 
+  .colores { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:12px; font-weight:700; color:var(--suave); margin:4px 0 8px; }
+  .colores label { display:flex; align-items:center; gap:6px; }
+  .colores input[type=color] { width:38px; height:30px; border:1.5px solid var(--linea); border-radius:6px; padding:1px; background:#fff; }
+  .nuevo-sello { border-top:1px dashed var(--linea); margin-top:12px; padding-top:4px; }
+  .propuestas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .propuestas button { border:2px solid var(--linea); border-radius:10px; padding:4px; background:#fff; cursor:pointer; font:inherit; font-size:11px; font-weight:700; color:var(--azul); }
+  .propuestas button:hover, .propuestas button:focus-visible { border-color:var(--rojo); outline:0; }
+  .propuestas canvas { width:100%; display:block; }
   .plantillas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   .plantillas label { cursor:pointer; border:2px solid var(--linea); border-radius:10px; padding:6px; text-align:center; font-size:11.5px; font-weight:700; color:var(--azul); line-height:1.2; }
   .plantillas input { position:absolute; opacity:0; pointer-events:none; }
@@ -143,6 +151,30 @@
       <div id="sello-texto" class="dos" hidden>
         <label class="campo"><span>Línea de arriba</span><input type="text" data-k="selloL1" maxlength="20" autocomplete="off" placeholder="Ej.: Especial"></label>
         <label class="campo"><span>Línea grande</span><input type="text" data-k="selloL2" maxlength="14" autocomplete="off" placeholder="Ej.: Pascuas"></label>
+      </div>
+      <div id="sello-propio" hidden>
+        <p class="sub-tit">Retocar este sello</p>
+        <div class="dos">
+          <label class="campo"><span>Línea chica</span><input type="text" data-sp="l1" maxlength="20" autocomplete="off"></label>
+          <label class="campo"><span>Línea grande</span><input type="text" data-sp="l2" maxlength="16" autocomplete="off"></label>
+        </div>
+        <div class="colores">
+          <label>Color 1 <input type="color" data-sp="c1"></label>
+          <label>Color 2 <input type="color" data-sp="c2"></label>
+          <label>Acento <input type="color" data-sp="acc"></label>
+          <label>Emoji <input type="text" data-sp="emoji" maxlength="8" autocomplete="off" style="width:64px;text-align:center" placeholder="—"></label>
+        </div>
+        <button class="enlace" id="b-borrar-sello" type="button">Borrar este sello de la lista</button>
+      </div>
+      <div class="nuevo-sello">
+        <p class="sub-tit">¿Otra ocasión? Creá un sello nuevo</p>
+        <label class="campo"><span>Describí la ocasión</span><input type="text" id="ia-desc" maxlength="300" autocomplete="off" placeholder="Ej.: San Lorenzo Campeón, Pascuas, Black Friday…"></label>
+        <div class="botonera">
+          <button class="btn azul" id="b-ia" type="button">✨ Crear con IA (3 propuestas)</button>
+          <button class="btn sec" id="b-mano" type="button">Crear a mano</button>
+        </div>
+        <span class="estado" id="ia-estado" aria-live="polite"></span>
+        <div class="propuestas" id="propuestas" role="radiogroup" aria-label="Propuestas de sello" hidden></div>
       </div>
       <div id="sello-imagen" hidden>
         <label class="btn sec chico" for="sello-archivo">Subir logo o imagen (PNG sin fondo)</label>

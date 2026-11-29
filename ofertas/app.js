@@ -1,4 +1,4 @@
-import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio } from './render.js';
+import { cargarRecursos, ejemploProducto, dibujar, dibujarSello, DW, FORMATOS, SELLOS, ponerSelloPropio } from './render.js';
 import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
@@ -12,7 +12,7 @@ const INICIAL = {
   antes: '34', oferta: '28', rotAntes: 'Antes', rotOferta: 'Oferta',
   rotUnidad: 'Unidad', unidad: '8',
   mecanica: '', tachar: false, pie: '',
-  sello: 'bolsa', selloEstilo: '1', selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
+  sello: 'bolsa', selloEstilo: '1', sellosPropios: [], selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
   promos: [{ q: '2', p: '12' }, { q: '3', p: '18' }, { q: '4', p: '20' }, { q: '', p: '' }],
   foto: { zoom: 1, dx: 0, dy: 0 }, modoFondo: 'ia',
 };
@@ -67,7 +67,7 @@ function volcarFormulario() {
   document.querySelector(`input[name=plantilla][value=${D.plantilla}]`).checked = true;
   document.querySelector(`input[name=fondo][value=${D.modoFondo}]`).checked = true;
   (document.querySelector(`input[name=tamano][value="${D.tamano}"]`) || {}).checked = true;
-  $('#sello').value = D.sello; mostrarSello(); notaImp();
+  listaSellos(); mostrarSello(); notaImp();
   $('#promos').innerHTML = '';
   D.promos.forEach((p, i) => {
     const f = document.createElement('div'); f.className = 'promo-fila';
@@ -90,6 +90,12 @@ function notaFondo() {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.k) { D[t.dataset.k] = t.value; }
+  else if (t.dataset.sp) {
+    const x = selloActual(); if (!x) return;
+    x[t.dataset.sp] = t.value;
+    if (t.dataset.sp === 'emoji') x.icono = t.value.trim() ? 'emoji' : (x.icono === 'emoji' ? 'estrellas' : x.icono);
+    miniDebounce();
+  }
   else if (t.dataset.c) { D[t.dataset.c] = t.checked; miniDebounce(); }
   else if (t.dataset.pi) { D.promos[+t.dataset.pi][t.dataset.pk] = t.value; }
   else if (t.name === 'plantilla') { D.plantilla = t.value; mostrarSegunPlantilla(); }
@@ -113,13 +119,62 @@ function mostrarSello() {
   $('#sello-texto').hidden = D.sello !== 'texto';
   $('#sello-imagen').hidden = D.sello !== 'imagen';
   $('#sello-estilo').hidden = ['bolsa', 'ninguno', 'imagen'].includes(D.sello);
+  const x = selloActual(); $('#sello-propio').hidden = !x;
+  if (x) document.querySelectorAll('[data-sp]').forEach(i => { i.value = x[i.dataset.sp] ?? ''; });
   (document.querySelector(`input[name=selloEstilo][value="${D.selloEstilo || 1}"]`) || {}).checked = true;
 }
 function notaImp() {
   const F = FORMATOS[D.tamano] || FORMATOS['15x10'];
   $('#nota-imp').textContent = `Tamaño exacto ${F.nombre}. Al imprimir elegí ese tamaño de papel y escala 100 % (sin márgenes).`;
 }
-$('#sello').innerHTML = Object.entries(SELLOS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+function listaSellos() {
+  const fijos = Object.entries(SELLOS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  const propios = (D.sellosPropios || []).map(x => `<option value="p:${x.id}">★ ${esc(x.nombre)}</option>`).join('');
+  $('#sello').innerHTML = fijos + (propios ? `<optgroup label="Creados por ustedes">${propios}</optgroup>` : '');
+  $('#sello').value = D.sello;
+}
+const selloActual = () => (D.sellosPropios || []).find(x => 'p:' + x.id === D.sello);
+function usarSelloNuevo(t) {
+  const x = { ...t, id: Date.now().toString(36) };
+  D.sellosPropios = [...(D.sellosPropios || []), x];
+  D.sello = 'p:' + x.id; D.selloEstilo = String(t.estilo || D.selloEstilo || 1);
+  listaSellos(); mostrarSello(); guardar(); invalidarVideo(); redibujar(); miniaturas();
+}
+// vista chica de un sello sobre el papel
+function vistaSello(c, tema, estilo) {
+  const g = c.getContext('2d'), k = c.width / 1000;
+  g.fillStyle = '#F3F1EC'; g.fillRect(0, 0, c.width, c.height);
+  g.save(); g.scale(k, k); dibujarSello(g, tema, { selloEstilo: estilo }, 500, 470, 330); g.restore();
+}
+$('#b-ia').onclick = () => intentar(async () => {
+  const desc = $('#ia-desc').value.trim(), s = $('#ia-estado'), cont = $('#propuestas');
+  if (!desc) { $('#ia-desc').focus(); s.textContent = 'Escribí para qué ocasión es.'; s.className = 'estado error'; return; }
+  const c = conf(); if (!c.url) { faltaConfig(); throw new Error('Falta configurar la dirección del Apps Script.'); }
+  const w = abrirPuente(c.url); // se abre dentro del clic para que el navegador no la bloquee
+  s.textContent = 'Diseñando con IA… (se abre una ventanita de Google)'; s.className = 'estado';
+  try {
+    const j = await hablarConPuente(w, Promise.resolve({ tipo: 'sello', clave: c.clave, descripcion: desc }), 3 * 60000);
+    cont.innerHTML = ''; cont.hidden = false;
+    j.propuestas.forEach((p, i) => {
+      const b = document.createElement('button'); b.type = 'button';
+      const cv = document.createElement('canvas'); cv.width = 300; cv.height = 300;
+      vistaSello(cv, p, p.estilo); b.append(cv, document.createTextNode(`Opción ${i + 1}`));
+      b.onclick = () => { usarSelloNuevo(p); cont.hidden = true; s.textContent = 'Sello agregado a la lista ✓ (lo podés retocar abajo)'; s.className = 'estado ok'; };
+      cont.append(b);
+    });
+    s.textContent = 'Elegí una de las 3 propuestas:'; s.className = 'estado ok';
+  } catch (err) { s.textContent = err.message; s.className = 'estado error'; }
+});
+$('#b-mano').onclick = () => {
+  const desc = $('#ia-desc').value.trim();
+  usarSelloNuevo({ nombre: desc || 'Sello nuevo', l1: 'Especial', l2: desc ? desc.split(/\s+/).slice(-1)[0] : 'Oferta', c1: '#2E6AC0', c2: '#123A80', acc: '#FFD86B', icono: 'estrellas', emoji: '', estilo: +D.selloEstilo || 1 });
+  $('#ia-estado').textContent = 'Sello creado: cambiá textos y colores abajo.'; $('#ia-estado').className = 'estado ok';
+};
+$('#b-borrar-sello').onclick = () => {
+  const x = selloActual(); if (!x || !confirm(`¿Borrar el sello "${x.nombre}"?`)) return;
+  D.sellosPropios = D.sellosPropios.filter(y => y !== x); D.sello = 'bolsa';
+  listaSellos(); mostrarSello(); guardar(); invalidarVideo(); redibujar(); miniaturas();
+};
 $('#sello-archivo').onchange = e => intentar(async () => {
   const f = e.target.files[0]; if (!f) return;
   const img = await blobAImagen(f); const c = recortar(aCanvas(img, 900));
