@@ -32,19 +32,6 @@ En la página de ofertas, abajo → **Configuración del envío a Drive**: pegá
 **Guardar y probar conexión**. Se abre la ventanita de Google (iniciá sesión si la pide) y tiene que
 decir *Conectado ✓*. Si el navegador avisa que bloqueó una ventana emergente, permitila para esa página.
 
-## 5. Sellos con IA (opcional, gratis)
-El botón **Crear con IA** de la página le pide a Gemini (la IA de Google, plan gratuito) tres propuestas de
-sticker para una ocasión (ej. "San Lorenzo Campeón"). La clave queda guardada sólo en el script:
-1. Entrá a <https://aistudio.google.com/apikey> con tu cuenta de Google → **Crear clave de API** (no pide tarjeta).
-2. En el Apps Script: ⚙️ **Configuración del proyecto** → **Propiedades del script** → **Agregar propiedad**:
-   nombre `GEMINI_API_KEY`, valor: la clave.
-3. Pegá el `Codigo.gs` nuevo, ejecutá **probar** una vez (pide un permiso nuevo: *conectarse a un servicio externo*;
-   en el registro tiene que decir `Clave de Gemini cargada: sí`) y hacé
-   **Implementar → Gestionar implementaciones → ✏️ → Nueva versión**.
-
-El plan gratis tiene un límite de pedidos por día (de sobra para armar sellos de vez en cuando) y Google
-puede usar lo que se le manda para mejorar sus modelos: sólo le llega la descripción de la ocasión.
-
 ## Notas
 - Los videos de 15 s pesan unos 10–15 MB: van adjuntos en el mail y además quedan en la carpeta.
 - Mientras se sube, se crea una subcarpeta `_temporal` dentro de la carpeta; se vacía sola.
