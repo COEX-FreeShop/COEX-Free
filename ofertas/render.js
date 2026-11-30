@@ -17,8 +17,10 @@ export const FORMATOS = {
   '10x8':   { h: 4620, oy: 302 + 770 / 2, ext: 770, mm: [100, 80], nombre: '10 × 8 cm' },
 };
 FORMATOS.impresion = FORMATOS['15x10'];
-const AZUL = '#325A9D';
-const ROJO = '#C53030';
+// Colores de la marca: los originales de Colonia Express, o los de un "diseño de marca" (ver ponerTema)
+const AZUL_ORIG = '#325A9D', ROJO_ORIG = '#C53030';
+let AZUL = AZUL_ORIG;
+let ROJO = ROJO_ORIG;
 const BLANCO = '#FFFFFF';
 const FONDO_Y = -302, FONDO_H = 3850, FONDO_ESC = 0.4; // cómo está exportado fondo.jpg / textura.jpg
 
@@ -33,7 +35,7 @@ function cargarImg(src) {
 export async function cargarRecursos(base = 'assets/') {
   const [fondo, textura, bolsa, logo, logoBlanco] = await Promise.all(
     ['fondo.jpg', 'textura.jpg', 'bolsa.png', 'logo.png', 'logo-blanco.png'].map(f => cargarImg(base + f)));
-  Object.assign(R, { fondo, textura, bolsa, logo, logoBlanco });
+  Object.assign(R, { fondo, textura, bolsa, logo, logoBlanco, fondoOrig: fondo, bolsaOrig: bolsa });
   const fantasie = new FontFace('Fantasie', `url(${base}Fantasie.otf)`);
   document.fonts.add(await fantasie.load());
   await Promise.all(['400', '500', '700', '800', '900'].map(w => document.fonts.load(`${w} 100px Montserrat`)));
@@ -165,6 +167,51 @@ const E = {
 };
 // Leyenda al pie (itálica, a la izquierda del logo)
 const PIE = { px: 150, color: AZUL, cx: 3000, maxW: 3500, b: 3080 };
+// cada estilo de texto recuerda si era azul (color principal) para poder cambiarlo con la marca
+for (const e of [...Object.values(E), PIE]) e.rol = e.color === AZUL ? 'prim' : null;
+
+// ---------- diseño de marca ----------
+// tema = null -> diseño original. tema = { nombre, prim, acc, eslogan } + imagen del logo
+let TEMA = null, logoTema = null;
+const cacheTema = new Map();
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// Recolorea una imagen de la gráfica original (fondo, bolsitas) con los colores de la marca,
+// conservando la textura del papel: lo azul pasa al color principal y lo rojo al de acento (los tonos claros, a tintes)
+function recolorear(img, prim, acc) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+  const P = hexRGB(prim), A = hexRGB(acc), PAPEL = 246;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], gg = px[i + 1], b = px[i + 2], L = Math.max(r, gg, b);
+    if (L - Math.min(r, gg, b) < 14) continue;          // gris / papel: queda igual
+    let a, T, Lref;
+    if (r > b) { a = (L - gg) / (L * 0.75); T = A; Lref = 181; }  // familia roja / rosa
+    else { a = (b - r) / (b * 0.67); T = P; Lref = 154; }          // familia azul / celeste
+    a = Math.max(0, Math.min(1, a));
+    const tex = L / (PAPEL + (Lref - PAPEL) * a);          // textura (puntitos del papel)
+    for (let k = 0; k < 3; k++) px[i + k] = Math.max(0, Math.min(255, (PAPEL + (T[k] - PAPEL) * a) * tex));
+  }
+  g.putImageData(d, 0, 0); return c;
+}
+export function ponerTema(tema, logo) {
+  TEMA = tema && tema.prim ? tema : null; logoTema = TEMA ? logo : null;
+  AZUL = TEMA ? TEMA.prim : AZUL_ORIG; ROJO = TEMA ? TEMA.acc : ROJO_ORIG;
+  for (const e of [...Object.values(E), PIE]) if (e.rol === 'prim') e.color = AZUL;
+  if (TEMA) {
+    const k = TEMA.prim + TEMA.acc;
+    if (!cacheTema.has(k)) cacheTema.set(k, { fondo: recolorear(R.fondo, TEMA.prim, TEMA.acc), bolsa: recolorear(R.bolsa, TEMA.prim, TEMA.acc) });
+    Object.assign(R, cacheTema.get(k));
+  } else Object.assign(R, { fondo: R.fondoOrig, bolsa: R.bolsaOrig });
+  cacheProd.key = null;
+}
+// logo de abajo a la derecha: el original, o el de la marca ajustado al mismo espacio
+function dibujarLogo(ctx, ly) {
+  if (!logoTema) { ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(R.logo, 4869, ly, 788, 333); return; }
+  const bw = 980, bh = 400, s = Math.min(bw / logoTema.width, bh / logoTema.height);
+  const w = logoTema.width * s, h = logoTema.height * s;
+  ctx.drawImage(logoTema, 5657 - w, ly + 333 - h + (bh - 333) / 2 - 20, w, h);
+}
 
 // ---------- animación ----------
 // t = null -> imagen fija. t en segundos -> cuadro del video de 15 s.
@@ -268,7 +315,7 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   if (sello === 'bolsa') capa(ctx, an(t, 'bolsa'), 576, 320, () => ctx.drawImage(R.bolsa, 365, 108, 422, 423));
   const ly = F.h - 3247 + 2842;
   capa(ctx, an(t, 'logo'), 5263, ly + 166, () => {
-    ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(R.logo, 4869, ly, 788, 333);
+    dibujarLogo(ctx, ly);
   });
 
   ctx.translate(0, F.oy);
@@ -435,7 +482,7 @@ function marcaDeAgua(ctx, F, k) {
 
 // ---------- cierre del video: fondo azul, leyenda, logo y "La mejor forma de cruzar" ----------
 export const CIERRE = 10.6;           // segundo en que empieza la cortina azul
-const AZUL_MARCA = '#0158A1';
+const AZUL_MARCA_ORIG = '#0158A1';
 const LEYENDA = ['Encontrá esta y más ofertas', 'en el Free Shop'];
 function dibujarCierre(ctx, t, F, k) {
   const P = (ini, dur) => clamp((t - ini) / dur);
@@ -447,6 +494,7 @@ function dibujarCierre(ctx, t, F, k) {
   const inc = 900, x = -inc - 400 + e * (DW + 2 * inc + 400);
   const banda = (x0, color) => { ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(x0 + inc, 0); ctx.lineTo(x0, H); ctx.lineTo(-10, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
   banda(x + 260, ROJO);
+  const AZUL_MARCA = TEMA ? TEMA.prim : AZUL_MARCA_ORIG;
   banda(x, AZUL_MARCA);
 
   const blanco = '#fff';
@@ -459,9 +507,25 @@ function dibujarCierre(ctx, t, F, k) {
   aparece(11.35, 0.7, () => {
     ctx.fillStyle = blanco; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.font = fuente(500, 250); ctx.fillText(LEYENDA[0], DW / 2, cy - 820);
-    ctx.font = fuente(800, 250); ctx.fillText(LEYENDA[1], DW / 2, cy - 500);
+    ctx.font = fuente(800, 250); ctx.fillText(TEMA ? (TEMA.nombre || '') : LEYENDA[1], DW / 2, cy - 500);
   });
 
+  if (TEMA) {
+    // diseño de marca: logo sobre una placa blanca y, si hay, el eslogan de la marca
+    if (logoTema) aparece(11.8, 0.8, q => {
+      const bw = 2300, bh = 1000, s0 = Math.min((bw - 240) / logoTema.width, (bh - 200) / logoTema.height), s = 0.85 + 0.15 * q;
+      ctx.translate(DW / 2, cy + 260); ctx.scale(s, s);
+      ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 90); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.drawImage(logoTema, -logoTema.width * s0 / 2, -logoTema.height * s0 / 2, logoTema.width * s0, logoTema.height * s0);
+    }, 0);
+    const es = (TEMA.eslogan || '').trim();
+    if (es) aparece(12.4, 0.8, () => {
+      ctx.fillStyle = blanco; ctx.textAlign = 'center'; let px = 210; ctx.font = fuente(600, px);
+      const w = ctx.measureText(es).width; if (w > DW - 600) { px *= (DW - 600) / w; ctx.font = fuente(600, px); }
+      ctx.fillText(es, DW / 2, cy + 1080);
+    });
+    ctx.restore(); return;
+  }
   // logo centrado y debajo "La mejor forma de cruzar" en una línea, centrada
   const logoH = 620, logoW = logoH * R.logoBlanco.width / R.logoBlanco.height, logoY = cy + 170;
   aparece(11.8, 0.8, q => {
