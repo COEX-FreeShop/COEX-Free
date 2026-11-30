@@ -5,7 +5,9 @@
 //  El mismo dibujo se usa para la vista previa, el PDF 10×15 y el video.
 // =====================================================================
 
-export const DW = 5775;            // ancho de la mesa de trabajo
+export const DW = 5775;
+// Versión de prueba: la página de demo pone window.COEX_DEMO = true antes de cargar el código
+export const DEMO = !!globalThis.COEX_DEMO;            // ancho de la mesa de trabajo
 // Impresos: el diseño de 3:2 (15 × 10) se estira hacia abajo para formatos más altos;
 // ext = alto agregado en el medio del fondo (franja de papel liso) y el contenido queda centrado
 export const FORMATOS = {
@@ -414,6 +416,21 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   ctx.restore();
 
   if (t != null && t >= CIERRE) dibujarCierre(ctx, t, F, k);
+  if (DEMO) marcaDeAgua(ctx, F, k);
+}
+
+// Marca de agua de la versión de prueba: texto en diagonal repetido sobre todo el diseño (no se puede recortar)
+function marcaDeAgua(ctx, F, k) {
+  ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.translate(DW / 2, F.h / 2); ctx.rotate(-0.38);
+  ctx.font = fuente(900, 300); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const txt = 'VERSIÓN DE PRUEBA', paso = ctx.measureText(txt).width + 500;
+  for (let fy = -6; fy <= 6; fy++) for (let fx = -3; fx <= 3; fx++) {
+    const x = fx * paso + (fy % 2 ? paso / 2 : 0), y = fy * 820;
+    ctx.lineWidth = 22; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.strokeText(txt, x, y);
+    ctx.fillStyle = 'rgba(197,48,48,.30)'; ctx.fillText(txt, x, y);
+  }
+  ctx.restore();
 }
 
 // ---------- cierre del video: fondo azul, leyenda, logo y "La mejor forma de cruzar" ----------
