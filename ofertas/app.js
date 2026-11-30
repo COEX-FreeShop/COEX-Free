@@ -1,4 +1,4 @@
-import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio, ponerTema, DEMO } from './render.js';
+import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio, ponerTema, FUENTES, ESTILOS_FONDO, DEMO } from './render.js';
 import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
@@ -7,9 +7,14 @@ const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
 // la demo guarda sus datos aparte, para no mezclarse con la versión real en el mismo navegador
 const PRE = DEMO ? 'coex-demo-' : 'coex-ofertas-';
 const CLAVE_LS = PRE + 'v1', FOTO_LS = PRE + 'foto-v1', CONF_LS = PRE + 'conf-v1', SELLO_LS = PRE + 'sello-v1';
+// La demo usa una marca de ejemplo inventada: nunca muestra la marca Colonia Express
+const CONTACTO = 'matias@somosmercurias.com';
+const MARCA_DEMO = { id: 'demo', nombre: 'Mercado Aurora', prim: '#5B2A86', acc: '#F29F05', logo: 'assets/logo-demo.png',
+  eslogan: 'Tu mercado de todos los días', fuente: 'Poppins', fondo: 'clasico' };
 if (DEMO) {
   document.documentElement.classList.add('es-demo');
   document.title = 'Tarjetas de ofertas · Versión de prueba';
+  document.querySelector('h1').firstChild.textContent = 'Tarjetas de ofertas · Versión de prueba';
 }
 const $ = s => document.querySelector(s);
 
@@ -177,16 +182,20 @@ async function aplicarMarca() {
   const m = marcaActual();
   let logo = null;
   if (m && m.logo) { logo = logos.get(m.id + m.logo.length); if (!logo) { logo = await blobAImagen(await (await fetch(m.logo)).blob()); logos.set(m.id + m.logo.length, logo); } }
-  ponerTema(m ? m : null, logo);
+  await ponerTema(m ? m : null, logo);
   $('#marca-actual').textContent = m ? (m.nombre || 'Sin nombre') : 'Original';
+  $('#marca-borrar').hidden = !m || (DEMO && m.id === 'demo');
 }
+$('#marca-fuente').innerHTML = Object.keys(FUENTES).map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('');
+$('#marca-fondo').innerHTML = Object.entries(ESTILOS_FONDO).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
 function listaMarcas() {
-  $('#marca').innerHTML = '<option value="">Original (Colonia Express)</option>' +
+  $('#marca').innerHTML = (DEMO ? '' : '<option value="">Original (Colonia Express)</option>') +
     (D.marcas || []).map(m => `<option value="${m.id}">${esc(m.nombre || 'Sin nombre')}</option>`).join('');
   $('#marca').value = D.marca || '';
   const m = marcaActual(); $('#marca-editor').hidden = !m;
   if (m) {
     document.querySelectorAll('[data-m]').forEach(i => { i.value = m[i.dataset.m] ?? ''; });
+    $('#marca-fuente').value = m.fuente || 'Montserrat'; $('#marca-fondo').value = m.fondo || 'clasico';
     $('#marca-logo-nota').textContent = m.logo ? 'Logo cargado ✓' : 'Sin logo';
   }
 }
@@ -194,22 +203,22 @@ async function marcaCambio(lista = true) {
   await aplicarMarca(); if (lista) listaMarcas();
   guardar(); invalidarVideo(); redibujar(); miniaturas();
 }
-$('#marca').onchange = e => { D.marca = e.target.value; marcaCambio(); };
+$('#marca').onchange = e => { D.marca = e.target.value || (DEMO ? 'demo' : ''); marcaCambio(); };
 $('#marca-nueva').onclick = () => {
-  const m = { id: 'm' + Date.now().toString(36), nombre: 'Mi marca', prim: '#1B7F5A', acc: '#F28C28', logo: '', eslogan: '' };
+  const m = { id: 'm' + Date.now().toString(36), nombre: 'Mi marca', prim: '#1B7F5A', acc: '#F28C28', logo: '', eslogan: '', fuente: 'Montserrat', fondo: 'clasico' };
   D.marcas = [...(D.marcas || []), m]; D.marca = m.id; marcaCambio();
   $('#marca-det').open = true; setTimeout(() => document.querySelector('[data-m=nombre]').select(), 50);
 };
 $('#marca-borrar').onclick = () => {
   const m = marcaActual(); if (!m || !confirm(`¿Borrar el diseño "${m.nombre}"?`)) return;
-  D.marcas = D.marcas.filter(x => x !== m); D.marca = ''; marcaCambio();
+  D.marcas = D.marcas.filter(x => x !== m); D.marca = DEMO ? 'demo' : ''; marcaCambio();
 };
 let tMarca;
 document.querySelectorAll('[data-m]').forEach(i => i.addEventListener('input', () => {
   const m = marcaActual(); if (!m) return;
   m[i.dataset.m] = i.value;
   if (i.dataset.m === 'nombre') { $('#marca').selectedOptions[0].textContent = i.value || 'Sin nombre'; $('#marca-actual').textContent = i.value || 'Sin nombre'; }
-  clearTimeout(tMarca); tMarca = setTimeout(() => marcaCambio(false), i.type === 'color' ? 120 : 400);
+  clearTimeout(tMarca); tMarca = setTimeout(() => marcaCambio(false), i.tagName === 'SELECT' ? 0 : i.type === 'color' ? 120 : 400);
 }));
 $('#marca-logo').onchange = e => intentar(async () => {
   const f = e.target.files[0]; const m = marcaActual(); if (!f || !m) return;
@@ -230,7 +239,8 @@ $('#marca-cargar').onchange = e => intentar(async () => {
   const color = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : null;
   if (j.tipo !== 'plantilla-de-marca' || !color(j.prim) || !color(j.acc)) throw new Error('Ese archivo no es una plantilla de marca.');
   const m = { id: 'm' + Date.now().toString(36), nombre: String(j.nombre || 'Marca').slice(0, 40), prim: j.prim, acc: j.acc,
-    logo: /^data:image\//.test(j.logo || '') ? j.logo : '', eslogan: String(j.eslogan || '').slice(0, 60) };
+    logo: /^data:image\//.test(j.logo || '') ? j.logo : '', eslogan: String(j.eslogan || '').slice(0, 60),
+    fuente: FUENTES[j.fuente] ? j.fuente : 'Montserrat', fondo: ESTILOS_FONDO[j.fondo] ? j.fondo : 'clasico' };
   const igual = (D.marcas || []).find(x => x.nombre === m.nombre); // misma marca: se actualiza en lugar de repetirse
   if (igual) { Object.assign(igual, { ...m, id: igual.id }); D.marca = igual.id; } else { D.marcas = [...(D.marcas || []), m]; D.marca = m.id; }
   await marcaCambio();
@@ -412,7 +422,7 @@ function faltaConfig() {
 
 function estadoVideo(t) { $('#v-estado').textContent = t; $('#v-estado').className = 'estado error'; }
 if (DEMO) $('#b-enviar').textContent = '🔒 Enviar a pantallas';
-$('#b-enviar').onclick = () => DEMO ? estadoVideo('El envío automático a pantallas está disponible en la versión completa. En la prueba podés descargar el MP4.') : intentar(async () => {
+$('#b-enviar').onclick = () => DEMO ? estadoVideo(`El envío automático a pantallas está disponible en la versión completa (consultas: ${CONTACTO}). En la prueba podés descargar el MP4.`) : intentar(async () => {
   const c = conf();
   if (!c.url) faltaConfig();
   if (!videoBlob) throw new Error('Primero generá el video.');
@@ -523,6 +533,11 @@ $('#b-reset').onclick = async () => {
   try {
     await cargarRecursos();
     try { const g = JSON.parse(localStorage.getItem(CLAVE_LS) || 'null'); if (g) D = { ...structuredClone(INICIAL), ...g }; } catch (_) { }
+    if (DEMO) {
+      if (!(D.marcas || []).some(m => m.id === 'demo')) D.marcas = [structuredClone(MARCA_DEMO), ...(D.marcas || [])];
+      if (!D.marcas.some(m => m.id === D.marca)) D.marca = 'demo';
+    }
+    if (DEMO) $('#marca-det').open = true; // en la demo, el diseño de marca es lo primero que se ve
     while (D.promos.length < 4) D.promos.push({ q: '', p: '' });
     const sp = localStorage.getItem(SELLO_LS);
     if (sp) ponerSelloPropio(await blobAImagen(await (await fetch(sp)).blob()));
