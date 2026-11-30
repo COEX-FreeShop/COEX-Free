@@ -47,11 +47,30 @@ export function ejemploProducto(base = 'assets/') { return cargarImg(base + 'eje
 
 // ---------- texto ----------
 const medidor = document.createElement('canvas').getContext('2d');
-const fuente = (w, px) => `${w} ${px}px Montserrat, Arial, sans-serif`;
+// Tipografía: Montserrat (original) o la elegida en el diseño de marca
+let FAM = 'Montserrat';
+const famCss = () => `"${FAM}", Montserrat, Arial, sans-serif`;
+const fuente = (w, px) => `${w} ${px}px ${famCss()}`;
+export const FUENTES = {
+  'Montserrat': [400, 500, 700, 800, 900], 'Poppins': [400, 500, 700, 800, 900], 'Raleway': [400, 500, 700, 800, 900],
+  'Nunito': [400, 500, 700, 800, 900], 'Oswald': [400, 500, 600, 700], 'Playfair Display': [400, 500, 700, 800, 900],
+  'Roboto Slab': [400, 500, 700, 800, 900],
+};
+export async function cargarFuente(fam) {
+  if (!FUENTES[fam]) return;
+  const id = 'f-' + fam.replace(/\s+/g, '-');
+  if (!document.getElementById(id)) {
+    const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${fam.replace(/ /g, '+')}:wght@${FUENTES[fam].join(';')}&display=swap`;
+    document.head.append(l);
+    await new Promise(ok => { l.onload = ok; l.onerror = ok; setTimeout(ok, 6000); });
+  }
+  try { await Promise.all(FUENTES[fam].map(w => document.fonts.load(`${w} 100px "${fam}"`))); } catch (_) { }
+}
 const cacheBase = new Map();
 // Línea de base calculada para que el texto de referencia ocupe exactamente la caja que tenía en el PSD
 function lineaBase(e) {
-  const k = `${e.w}|${e.px}|${e.ref}|${e.b}`;
+  const k = `${FAM}|${e.w}|${e.px}|${e.ref}|${e.b}`;
   if (!cacheBase.has(k)) {
     medidor.font = fuente(e.w, e.px);
     cacheBase.set(k, e.b - medidor.measureText(e.ref).actualBoundingBoxDescent);
@@ -194,13 +213,48 @@ function recolorear(img, prim, acc) {
   }
   g.putImageData(d, 0, 0); return c;
 }
-export function ponerTema(tema, logo) {
+export const ESTILOS_FONDO = { clasico: 'Clásico (franjas)', minimal: 'Minimalista', ondas: 'Ondas' };
+// Fondos alternativos dibujados sobre la textura de papel, del mismo tamaño que fondo.jpg.
+// Respetan las dos líneas de siempre y dejan liso el centro (los formatos impresos altos lo estiran).
+function fondoDibujado(estilo, prim, acc) {
+  const W = R.fondoOrig.width, H = R.fondoOrig.height, k = W / 2000; // coordenadas pensadas sobre 2000 x 1333
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(R.textura, 0, 0, W, H); g.scale(k, k);
+  const linea = y => { g.fillStyle = prim; g.fillRect(652, y - 4, 1288, 8); };
+  const poli = (pts, color, a = 1) => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.globalAlpha = 1; };
+  if (estilo === 'minimal') {
+    linea(250); linea(1066);
+    poli([[1720, 110], [2000, 110], [2000, 200], [1680, 200]], acc);
+    poli([[1580, 110], [1680, 110], [1640, 200], [1540, 200]], prim, 0.9);
+    poli([[0, 1180], [420, 1180], [360, 1333], [0, 1333]], prim);
+    poli([[460, 1180], [560, 1180], [500, 1333], [400, 1333]], acc);
+    g.globalAlpha = 0.18; g.fillStyle = prim; g.beginPath(); g.arc(250, 260, 190, 0, 7); g.fill();
+    g.globalAlpha = 0.22; g.fillStyle = acc; g.beginPath(); g.arc(400, 420, 110, 0, 7); g.fill(); g.globalAlpha = 1;
+  } else if (estilo === 'ondas') {
+    const onda = (y0, amp, color, a, abajo) => {
+      g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.moveTo(0, abajo ? 1333 : 0);
+      for (let x = 0; x <= 2000; x += 20) g.lineTo(x, y0 + Math.sin(x / 260 + y0) * amp + (abajo ? x * 0.11 : -x * 0.12)); // abajo baja hacia la derecha: deja libre el logo
+      g.lineTo(2000, abajo ? 1333 : 0); g.closePath(); g.fill(); g.globalAlpha = 1;
+    };
+    onda(330, 40, prim, 0.16, false); onda(230, 35, acc, 0.22, false); onda(130, 30, prim, 0.9, false);
+    onda(1110, 35, acc, 0.25, true); onda(1190, 30, prim, 0.9, true); onda(1260, 22, acc, 1, true);
+    linea(250); linea(1066);
+  }
+  return c;
+}
+export async function ponerTema(tema, logo) {
   TEMA = tema && tema.prim ? tema : null; logoTema = TEMA ? logo : null;
   AZUL = TEMA ? TEMA.prim : AZUL_ORIG; ROJO = TEMA ? TEMA.acc : ROJO_ORIG;
   for (const e of [...Object.values(E), PIE]) if (e.rol === 'prim') e.color = AZUL;
+  FAM = TEMA && FUENTES[TEMA.fuente] ? TEMA.fuente : 'Montserrat';
+  if (FAM !== 'Montserrat') await cargarFuente(FAM);
   if (TEMA) {
-    const k = TEMA.prim + TEMA.acc;
-    if (!cacheTema.has(k)) cacheTema.set(k, { fondo: recolorear(R.fondo, TEMA.prim, TEMA.acc), bolsa: recolorear(R.bolsa, TEMA.prim, TEMA.acc) });
+    const est = ESTILOS_FONDO[TEMA.fondo] ? TEMA.fondo : 'clasico';
+    const k = TEMA.prim + TEMA.acc + est;
+    if (!cacheTema.has(k)) cacheTema.set(k, {
+      fondo: est === 'clasico' ? recolorear(R.fondoOrig, TEMA.prim, TEMA.acc) : fondoDibujado(est, TEMA.prim, TEMA.acc),
+      bolsa: recolorear(R.bolsaOrig, TEMA.prim, TEMA.acc),
+    });
     Object.assign(R, cacheTema.get(k));
   } else Object.assign(R, { fondo: R.fondoOrig, bolsa: R.bolsaOrig });
   cacheProd.key = null;
@@ -446,9 +500,9 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   if (pie) {
     ctx.save(); ctx.setTransform(k, 0, 0, k, 0, 0);
     capa(ctx, an(t, 'pie'), PIE.cx, F.h - 3247 + PIE.b, () => {
-      let px = PIE.px; ctx.font = `italic 800 ${px}px Montserrat, Arial, sans-serif`;
+      let px = PIE.px; ctx.font = `italic 800 ${px}px ${famCss()}`;
       px *= Math.min(1, PIE.maxW / ctx.measureText(pie).width);
-      ctx.font = `italic 800 ${px}px Montserrat, Arial, sans-serif`;
+      ctx.font = `italic 800 ${px}px ${famCss()}`;
       ctx.fillStyle = PIE.color; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       ctx.fillText(pie, PIE.cx, F.h - 3247 + PIE.b);
     });
@@ -591,7 +645,7 @@ function rotulo(ctx, lineas, cx, cy, r, o = {}) {
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   for (const l of lineas) {
     // "script" = cursiva bien gruesa (se lee de lejos y tiene todos los acentos)
-    let px = l.fam === 'script' ? l.px * 0.82 : l.px; const fam = 'Montserrat, Arial, sans-serif';
+    let px = l.fam === 'script' ? l.px * 0.82 : l.px; const fam = famCss();
     const peso = l.fam === 'script' ? 'italic 900 ' : (l.peso || 900) + ' ';
     ctx.font = `${peso}${px}px ${fam}`;
     const w = ctx.measureText(l.s).width, max = r * 1.55;
@@ -717,7 +771,7 @@ function brillo(ctx, camino, cx, cy, r) {
 }
 function textoSello(ctx, l1, l2, T, cx, cy, maxW, px2) {
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
-  const ajusta = (s, px, peso) => { ctx.font = `${peso} ${px}px Montserrat, Arial, sans-serif`; const w = ctx.measureText(s).width; if (w > maxW) { px *= maxW / w; ctx.font = `${peso} ${px}px Montserrat, Arial, sans-serif`; } return px; };
+  const ajusta = (s, px, peso) => { ctx.font = `${peso} ${px}px ${famCss()}`; const w = ctx.measureText(s).width; if (w > maxW) { px *= maxW / w; ctx.font = `${peso} ${px}px ${famCss()}`; } return px; };
   const px1 = l1 ? ajusta(l1, px2 * 0.42, '800') : 0;
   const alto = (l1 ? px1 * 1.05 : 0) + px2 * 0.74;
   let y = cy - alto / 2;

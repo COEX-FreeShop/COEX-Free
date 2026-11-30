@@ -18,6 +18,8 @@
   html, body { margin:0; background:var(--mesa); color:var(--tinta); font-family:var(--font); }
   [hidden] { display:none !important; }
   .demo-cinta { display:none; }
+  .demo-cinta a { color:#fff; text-decoration:underline; white-space:nowrap; }
+  .bloqueo a { color:inherit; }
   .es-demo .demo-cinta { display:block; background:#C53030; color:#fff; text-align:center; font-weight:800; font-size:13px; padding:7px 12px; letter-spacing:.02em; }
   .es-demo .solo-completa { position:relative; opacity:.55; pointer-events:none; }
   .bloqueo { display:none; font-size:12px; font-weight:700; color:#C53030; margin-top:6px; }
@@ -123,7 +125,7 @@
 </head>
 <body>
 
-<div class="demo-cinta">VERSIÓN DE PRUEBA · Los diseños salen con marca de agua y algunas funciones están limitadas</div>
+<div class="demo-cinta">VERSIÓN DE PRUEBA · Los diseños salen con marca de agua y algunas funciones están limitadas · ¿Querés la versión completa? <a href="mailto:matias@somosmercurias.com?subject=Versi%C3%B3n%20completa%20de%20Tarjetas%20de%20ofertas">matias@somosmercurias.com</a></div>
 <div class="barra">
   <div class="barra-in">
     <h1>Tarjetas de ofertas · Colonia Express
@@ -144,6 +146,10 @@
           <div class="colores">
             <label>Color principal <input type="color" data-m="prim"></label>
             <label>Color de acento <input type="color" data-m="acc"></label>
+          </div>
+          <div class="dos">
+            <label class="campo"><span>Tipografía</span><select data-m="fuente" id="marca-fuente"></select></label>
+            <label class="campo"><span>Estilo de fondo</span><select data-m="fondo" id="marca-fondo"></select></label>
           </div>
           <p class="nota" style="margin-top:0">El principal reemplaza al azul (textos, franjas, líneas) y el de acento al rojo (recuadros de oferta, marco).</p>
           <div class="botonera">
@@ -213,7 +219,7 @@
         </div>
         <span class="estado" id="ia-estado" aria-live="polite"></span>
       </div>
-      <p class="bloqueo">🔒 Crear sellos propios y subir diseños: disponible en la versión completa.</p>
+      <p class="bloqueo">🔒 Crear sellos propios y subir diseños: disponible en la versión completa. Consultas: <a href="mailto:matias@somosmercurias.com">matias@somosmercurias.com</a></p>
       <div id="sello-imagen" hidden>
         <label class="btn sec chico" for="sello-archivo">Subir logo o imagen (PNG sin fondo)</label>
         <input type="file" id="sello-archivo" accept="image/*" hidden>
