@@ -48,6 +48,8 @@
   .colores { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:12px; font-weight:700; color:var(--suave); margin:4px 0 8px; }
   .colores label { display:flex; align-items:center; gap:6px; }
   .colores input[type=color] { width:38px; height:30px; border:1.5px solid var(--linea); border-radius:6px; padding:1px; background:#fff; }
+  .marca-panel summary { cursor:pointer; font-weight:800; color:var(--azul); font-size:14px; }
+  .marca-panel details[open] summary { margin-bottom:6px; }
   .nuevo-sello { border-top:1px dashed var(--linea); margin-top:12px; padding-top:4px; }
   .plantillas { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   .plantillas label { cursor:pointer; border:2px solid var(--linea); border-radius:10px; padding:6px; text-align:center; font-size:11.5px; font-weight:700; color:var(--azul); line-height:1.2; }
@@ -133,6 +135,35 @@
 
 <div class="escenario">
   <div class="col-form">
+    <section class="panel marca-panel">
+      <details id="marca-det">
+        <summary>🎨 Diseño de marca: <b id="marca-actual">Original</b></summary>
+        <label class="campo"><span>Diseño</span><select id="marca"></select></label>
+        <div id="marca-editor" hidden>
+          <label class="campo"><span>Nombre de la marca</span><input type="text" data-m="nombre" maxlength="40" autocomplete="off" placeholder="Ej.: Farmacia Central"></label>
+          <div class="colores">
+            <label>Color principal <input type="color" data-m="prim"></label>
+            <label>Color de acento <input type="color" data-m="acc"></label>
+          </div>
+          <p class="nota" style="margin-top:0">El principal reemplaza al azul (textos, franjas, líneas) y el de acento al rojo (recuadros de oferta, marco).</p>
+          <div class="botonera">
+            <label class="btn sec chico" for="marca-logo">Subir logo (PNG sin fondo)</label>
+            <input type="file" id="marca-logo" accept="image/*" hidden>
+            <span class="nota" id="marca-logo-nota" style="align-self:center;margin:0"></span>
+          </div>
+          <label class="campo"><span>Eslogan para el cierre del video (opcional)</span><input type="text" data-m="eslogan" maxlength="60" autocomplete="off" placeholder="Ej.: Siempre cerca tuyo"></label>
+          <button class="enlace" id="marca-borrar" type="button">Borrar este diseño</button>
+        </div>
+        <div class="botonera" style="margin-top:10px">
+          <button class="btn sec chico" id="marca-nueva" type="button">+ Nuevo diseño de marca</button>
+          <button class="btn sec chico" id="marca-bajar" type="button">Descargar plantilla</button>
+          <label class="btn sec chico" for="marca-cargar">Cargar plantilla</label>
+          <input type="file" id="marca-cargar" accept=".json,application/json" hidden>
+        </div>
+        <p class="nota">Los diseños quedan guardados en este navegador. Para usarlos en otra computadora: <b>Descargar plantilla</b> acá y <b>Cargar plantilla</b> allá.</p>
+      </details>
+    </section>
+
     <section class="panel" aria-labelledby="t-plantilla">
       <h2 id="t-plantilla">1 · Tipo de oferta</h2>
       <div class="plantillas" role="radiogroup" aria-labelledby="t-plantilla">
@@ -253,7 +284,7 @@
     </section>
 
     <section class="panel">
-      <details>
+      <details id="conf-envio">
         <summary>Configuración del envío a Drive</summary>
         <p class="nota">Pegá la dirección del Apps Script (termina en <code>/exec</code>) y la clave que definiste ahí. Se guardan sólo en este dispositivo. Instrucciones: <a href="apps-script/LEEME.md" target="_blank" rel="noopener">apps-script/LEEME.md</a>.</p>
         <label class="campo"><span>Dirección del Apps Script</span><input type="url" id="c-url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>

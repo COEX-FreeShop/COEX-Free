@@ -1,4 +1,4 @@
-import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio, DEMO } from './render.js';
+import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio, ponerTema, DEMO } from './render.js';
 import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
@@ -18,7 +18,7 @@ const INICIAL = {
   antes: '34', oferta: '28', rotAntes: 'Antes', rotOferta: 'Oferta',
   rotUnidad: 'Unidad', unidad: '8',
   mecanica: '', tachar: false, pie: '',
-  sello: 'bolsa', selloEstilo: '1', sellosPropios: [], selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
+  sello: 'bolsa', selloEstilo: '1', sellosPropios: [], marcas: [], marca: '', selloL1: '', selloL2: '', fotoMarca: false, tamano: '15x10',
   promos: [{ q: '2', p: '12' }, { q: '3', p: '18' }, { q: '4', p: '20' }, { q: '', p: '' }],
   foto: { zoom: 1, dx: 0, dy: 0 }, modoFondo: 'ia',
 };
@@ -74,7 +74,7 @@ function volcarFormulario() {
   document.querySelector(`input[name=plantilla][value=${D.plantilla}]`).checked = true;
   document.querySelector(`input[name=fondo][value=${D.modoFondo}]`).checked = true;
   (document.querySelector(`input[name=tamano][value="${D.tamano}"]`) || {}).checked = true;
-  listaSellos(); mostrarSello(); notaImp();
+  listaSellos(); mostrarSello(); notaImp(); listaMarcas();
   $('#promos').innerHTML = '';
   D.promos.forEach((p, i) => {
     const f = document.createElement('div'); f.className = 'promo-fila';
@@ -168,6 +168,73 @@ $('#sello-archivo').onchange = e => intentar(async () => {
   ponerSelloPropio(c);
   try { localStorage.setItem(SELLO_LS, c.toDataURL('image/png')); } catch (_) { }
   invalidarVideo(); redibujar(); miniaturas(); estado('Logo cargado ✓', 'ok');
+});
+
+// ---------- diseños de marca (colores + logo), guardados como plantillas ----------
+const marcaActual = () => (D.marcas || []).find(m => m.id === D.marca);
+const logos = new Map(); // id -> imagen del logo ya cargada
+async function aplicarMarca() {
+  const m = marcaActual();
+  let logo = null;
+  if (m && m.logo) { logo = logos.get(m.id + m.logo.length); if (!logo) { logo = await blobAImagen(await (await fetch(m.logo)).blob()); logos.set(m.id + m.logo.length, logo); } }
+  ponerTema(m ? m : null, logo);
+  $('#marca-actual').textContent = m ? (m.nombre || 'Sin nombre') : 'Original';
+}
+function listaMarcas() {
+  $('#marca').innerHTML = '<option value="">Original (Colonia Express)</option>' +
+    (D.marcas || []).map(m => `<option value="${m.id}">${esc(m.nombre || 'Sin nombre')}</option>`).join('');
+  $('#marca').value = D.marca || '';
+  const m = marcaActual(); $('#marca-editor').hidden = !m;
+  if (m) {
+    document.querySelectorAll('[data-m]').forEach(i => { i.value = m[i.dataset.m] ?? ''; });
+    $('#marca-logo-nota').textContent = m.logo ? 'Logo cargado ✓' : 'Sin logo';
+  }
+}
+async function marcaCambio(lista = true) {
+  await aplicarMarca(); if (lista) listaMarcas();
+  guardar(); invalidarVideo(); redibujar(); miniaturas();
+}
+$('#marca').onchange = e => { D.marca = e.target.value; marcaCambio(); };
+$('#marca-nueva').onclick = () => {
+  const m = { id: 'm' + Date.now().toString(36), nombre: 'Mi marca', prim: '#1B7F5A', acc: '#F28C28', logo: '', eslogan: '' };
+  D.marcas = [...(D.marcas || []), m]; D.marca = m.id; marcaCambio();
+  $('#marca-det').open = true; setTimeout(() => document.querySelector('[data-m=nombre]').select(), 50);
+};
+$('#marca-borrar').onclick = () => {
+  const m = marcaActual(); if (!m || !confirm(`¿Borrar el diseño "${m.nombre}"?`)) return;
+  D.marcas = D.marcas.filter(x => x !== m); D.marca = ''; marcaCambio();
+};
+let tMarca;
+document.querySelectorAll('[data-m]').forEach(i => i.addEventListener('input', () => {
+  const m = marcaActual(); if (!m) return;
+  m[i.dataset.m] = i.value;
+  if (i.dataset.m === 'nombre') { $('#marca').selectedOptions[0].textContent = i.value || 'Sin nombre'; $('#marca-actual').textContent = i.value || 'Sin nombre'; }
+  clearTimeout(tMarca); tMarca = setTimeout(() => marcaCambio(false), i.type === 'color' ? 120 : 400);
+}));
+$('#marca-logo').onchange = e => intentar(async () => {
+  const f = e.target.files[0]; const m = marcaActual(); if (!f || !m) return;
+  const c = recortar(aCanvas(await blobAImagen(f), 900));
+  m.logo = c.toDataURL('image/png'); e.target.value = '';
+  await marcaCambio(); estado('Logo cargado ✓', 'ok');
+});
+$('#marca-bajar').onclick = () => {
+  const m = marcaActual();
+  if (!m) { estado('Elegí o creá un diseño de marca para descargarlo.', 'error'); return; }
+  const { id, ...datos } = m;
+  descargar(new Blob([JSON.stringify({ tipo: 'plantilla-de-marca', version: 1, ...datos }, null, 1)], { type: 'application/json' }),
+    `plantilla_${(m.nombre || 'marca').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')}.json`);
+};
+$('#marca-cargar').onchange = e => intentar(async () => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const j = JSON.parse(await f.text());
+  const color = c => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : null;
+  if (j.tipo !== 'plantilla-de-marca' || !color(j.prim) || !color(j.acc)) throw new Error('Ese archivo no es una plantilla de marca.');
+  const m = { id: 'm' + Date.now().toString(36), nombre: String(j.nombre || 'Marca').slice(0, 40), prim: j.prim, acc: j.acc,
+    logo: /^data:image\//.test(j.logo || '') ? j.logo : '', eslogan: String(j.eslogan || '').slice(0, 60) };
+  const igual = (D.marcas || []).find(x => x.nombre === m.nombre); // misma marca: se actualiza en lugar de repetirse
+  if (igual) { Object.assign(igual, { ...m, id: igual.id }); D.marca = igual.id; } else { D.marcas = [...(D.marcas || []), m]; D.marca = m.id; }
+  await marcaCambio();
+  $('#marca-det').open = true; estado(`Plantilla "${m.nombre}" cargada ✓`, 'ok');
 });
 
 // ---------- pestañas de vista ----------
@@ -339,7 +406,7 @@ function hablarConPuente(w, mensaje, espera = 10 * 60000) {
   });
 }
 function faltaConfig() {
-  document.querySelector('details').open = true; $('#c-url').focus();
+  $('#conf-envio').open = true; $('#c-url').focus();
   throw new Error('Falta configurar la dirección del Apps Script (abajo, en Configuración).');
 }
 
@@ -445,7 +512,9 @@ $('#c-probar').onclick = () => intentar(async () => {
 $('#b-reset').onclick = async () => {
   if (!confirm('¿Borrar los textos, precios y la foto cargados en este dispositivo?')) return;
   localStorage.removeItem(CLAVE_LS); localStorage.removeItem(FOTO_LS);
-  D = structuredClone(INICIAL); fuente = null; producto = marcar(await ejemploProducto());
+  const { marcas, marca, sellosPropios } = D; // los diseños de marca y los sellos creados no se borran
+  D = { ...structuredClone(INICIAL), marcas, marca, sellosPropios }; fuente = null; producto = marcar(await ejemploProducto());
+  await aplicarMarca();
   volcarFormulario(); invalidarVideo(); redibujar(); miniaturas();
 };
 
@@ -462,8 +531,9 @@ $('#b-reset').onclick = async () => {
     producto = marcar(f ? await blobAImagen(await (await fetch(f)).blob()) : await ejemploProducto());
     const c = conf(); $('#c-url').value = c.url || ''; $('#c-clave').value = c.clave || '';
     // Con la dirección ya cargada en config.js no hace falta configurar nada: sólo iniciar sesión con Google al enviar
-    if (CONFIG.SCRIPT_URL || DEMO) document.querySelector('details').hidden = true;
+    if (CONFIG.SCRIPT_URL || DEMO) $('#conf-envio').hidden = true;
     if (DEMO && ['imagen'].includes(D.sello)) D.sello = 'bolsa';
+    await aplicarMarca();
     volcarFormulario(); redibujar(); miniaturas();
     const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     $('#f-pub').value = D.publicacion && D.publicacion >= hoy ? D.publicacion : hoy;
