@@ -17,6 +17,11 @@
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--mesa); color:var(--tinta); font-family:var(--font); }
   [hidden] { display:none !important; }
+  .demo-cinta { display:none; }
+  .es-demo .demo-cinta { display:block; background:#C53030; color:#fff; text-align:center; font-weight:800; font-size:13px; padding:7px 12px; letter-spacing:.02em; }
+  .es-demo .solo-completa { position:relative; opacity:.55; pointer-events:none; }
+  .bloqueo { display:none; font-size:12px; font-weight:700; color:#C53030; margin-top:6px; }
+  .es-demo .bloqueo { display:block; }
 
   .barra { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid #cfd8e3; padding:10px 16px; }
   .barra-in { max-width:1320px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
@@ -111,6 +116,7 @@
 </head>
 <body>
 
+<div class="demo-cinta">VERSIÓN DE PRUEBA · Los diseños salen con marca de agua y algunas funciones están limitadas</div>
 <div class="barra">
   <div class="barra-in">
     <h1>Tarjetas de ofertas · Colonia Express
@@ -162,7 +168,7 @@
         </div>
         <button class="enlace" id="b-borrar-sello" type="button">Borrar este sello de la lista</button>
       </div>
-      <div class="nuevo-sello">
+      <div class="nuevo-sello solo-completa">
         <p class="sub-tit">¿Otra ocasión? Creá un sello nuevo</p>
         <label class="campo"><span>Nombre de la ocasión</span><input type="text" id="ia-desc" maxlength="60" autocomplete="off" placeholder="Ej.: San Lorenzo Campeón, Pascuas…"></label>
         <div class="botonera">
@@ -171,6 +177,7 @@
         </div>
         <span class="estado" id="ia-estado" aria-live="polite"></span>
       </div>
+      <p class="bloqueo">🔒 Crear sellos propios y subir diseños: disponible en la versión completa.</p>
       <div id="sello-imagen" hidden>
         <label class="btn sec chico" for="sello-archivo">Subir logo o imagen (PNG sin fondo)</label>
         <input type="file" id="sello-archivo" accept="image/*" hidden>
@@ -291,11 +298,11 @@
             <label class="campo"><span>Fecha de publicación</span><input type="date" id="f-pub"></label>
             <label class="campo"><span>Fecha de baja</span><input type="date" id="f-baja"></label>
           </div>
-          <label class="campo"><span>Observaciones para Adrian (opcional)</span>
+          <label class="campo"><span>Observaciones para quien carga las pantallas (opcional)</span>
             <textarea id="f-obs" rows="3" maxlength="600" placeholder="Ej.: esta oferta sólo sale los fines de semana en el ATE"></textarea></label>
           <div class="botonera">
           <a class="btn sec" id="b-bajar" download>Descargar MP4</a>
-          <button class="btn azul" id="b-enviar" type="button">Enviar a Adrian (Drive)</button>
+          <button class="btn azul" id="b-enviar" type="button">Enviar a pantallas</button>
           </div>
         </div>
         <span class="estado" id="v-estado" aria-live="polite"></span>

@@ -1,10 +1,16 @@
-import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio } from './render.js';
+import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSelloPropio, DEMO } from './render.js';
 import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
 
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
-const CLAVE_LS = 'coex-ofertas-v1', FOTO_LS = 'coex-ofertas-foto-v1', CONF_LS = 'coex-ofertas-conf-v1', SELLO_LS = 'coex-ofertas-sello-v1';
+// la demo guarda sus datos aparte, para no mezclarse con la versión real en el mismo navegador
+const PRE = DEMO ? 'coex-demo-' : 'coex-ofertas-';
+const CLAVE_LS = PRE + 'v1', FOTO_LS = PRE + 'foto-v1', CONF_LS = PRE + 'conf-v1', SELLO_LS = PRE + 'sello-v1';
+if (DEMO) {
+  document.documentElement.classList.add('es-demo');
+  document.title = 'Tarjetas de ofertas · Versión de prueba';
+}
 const $ = s => document.querySelector(s);
 
 const INICIAL = {
@@ -33,6 +39,7 @@ function guardarFoto() {
 }
 function conf() {
   let g = {}; try { g = JSON.parse(localStorage.getItem(CONF_LS) || '{}'); } catch (_) { }
+  if (DEMO) return { url: '', clave: '' }; // la demo nunca usa el Apps Script real
   return { url: CONFIG.SCRIPT_URL || g.url || '', clave: g.clave || '' };
 }
 
@@ -128,7 +135,7 @@ function notaImp() {
   $('#nota-imp').textContent = `Tamaño exacto ${F.nombre}. Al imprimir elegí ese tamaño de papel y escala 100 % (sin márgenes).`;
 }
 function listaSellos() {
-  const fijos = Object.entries(SELLOS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  const fijos = Object.entries(SELLOS).filter(([v]) => !(DEMO && v === 'imagen')).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
   const propios = (D.sellosPropios || []).map(x => `<option value="p:${x.id}">★ ${esc(x.nombre)}</option>`).join('');
   $('#sello').innerHTML = fijos + (propios ? `<optgroup label="Creados por ustedes">${propios}</optgroup>` : '');
   $('#sello').value = D.sello;
@@ -336,7 +343,9 @@ function faltaConfig() {
   throw new Error('Falta configurar la dirección del Apps Script (abajo, en Configuración).');
 }
 
-$('#b-enviar').onclick = () => intentar(async () => {
+function estadoVideo(t) { $('#v-estado').textContent = t; $('#v-estado').className = 'estado error'; }
+if (DEMO) $('#b-enviar').textContent = '🔒 Enviar a pantallas';
+$('#b-enviar').onclick = () => DEMO ? estadoVideo('El envío automático a pantallas está disponible en la versión completa. En la prueba podés descargar el MP4.') : intentar(async () => {
   const c = conf();
   if (!c.url) faltaConfig();
   if (!videoBlob) throw new Error('Primero generá el video.');
@@ -427,7 +436,8 @@ $('#b-reset').onclick = async () => {
     producto = marcar(f ? await blobAImagen(await (await fetch(f)).blob()) : await ejemploProducto());
     const c = conf(); $('#c-url').value = c.url || ''; $('#c-clave').value = c.clave || '';
     // Con la dirección ya cargada en config.js no hace falta configurar nada: sólo iniciar sesión con Google al enviar
-    if (CONFIG.SCRIPT_URL) document.querySelector('details').hidden = true;
+    if (CONFIG.SCRIPT_URL || DEMO) document.querySelector('details').hidden = true;
+    if (DEMO && ['imagen'].includes(D.sello)) D.sello = 'bolsa';
     volcarFormulario(); redibujar(); miniaturas();
     const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     $('#f-pub').value = D.publicacion && D.publicacion >= hoy ? D.publicacion : hoy;
