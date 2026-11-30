@@ -61,12 +61,17 @@
   .plantillas label:has(input:focus-visible) { outline:3px solid var(--azul); outline-offset:2px; }
 
   .campo { display:block; margin:8px 0; }
-  .campo > span { display:block; font-size:12px; font-weight:700; color:var(--suave); margin-bottom:3px; }
+  .campo > span, .campo > label > span { display:block; font-size:12px; font-weight:700; color:var(--suave); margin-bottom:3px; }
   select, input[type=text], input[type=url], input[type=password], input[type=email] { width:100%; font:inherit; font-size:16px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; background:#fff; }
   input[type=date] { width:100%; font:inherit; font-size:15px; font-weight:600; color:var(--azul); border:1.5px solid var(--linea); border-radius:8px; padding:8px 8px; background:#fff; }
   textarea { width:100%; font:inherit; font-size:15px; color:var(--tinta); border:1.5px solid var(--linea); border-radius:8px; padding:9px 10px; resize:vertical; }
   textarea:focus { border-color:var(--azul); outline:0; box-shadow:0 0 0 3px rgba(50,90,157,.15); }
   input[type=date]:invalid, input.falta { border-color:var(--rojo); }
+  /* fechas siempre en dd/mm/aaaa: campo de texto + calendario del navegador escondido */
+  .fecha { position:relative; display:flex; gap:6px; }
+  .fecha input[type=text] { flex:1; min-width:0; }
+  .fecha .cal { border:1.5px solid var(--linea); border-radius:8px; background:#fff; font-size:17px; padding:0 9px; cursor:pointer; }
+  .fecha input[type=date] { position:absolute; right:0; bottom:0; width:40px; height:100%; opacity:0; pointer-events:none; }
   input[type=text]:focus, input[type=url]:focus { border-color:var(--azul); outline:0; box-shadow:0 0 0 3px rgba(50,90,157,.15); }
   .dos { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
   .tres { display:grid; grid-template-columns:70px 1fr 1fr; gap:0 10px; }
@@ -299,8 +304,8 @@
         <div id="v-acciones" hidden style="margin-top:10px">
           <p class="sub-tit" style="margin-top:4px">¿Cuándo va en pantallas?</p>
           <div class="dos">
-            <label class="campo"><span>Fecha de publicación</span><input type="date" id="f-pub"></label>
-            <label class="campo"><span>Fecha de baja</span><input type="date" id="f-baja"></label>
+            <div class="campo"><label for="f-pub-t"><span>Fecha de publicación</span></label><div class="fecha"><input type="text" id="f-pub-t" data-fecha="f-pub" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off"><button type="button" class="cal" data-cal="f-pub" aria-label="Elegir la fecha de publicación en el calendario">📅</button><input type="date" id="f-pub" tabindex="-1" aria-hidden="true"></div></div>
+            <div class="campo"><label for="f-baja-t"><span>Fecha de baja</span></label><div class="fecha"><input type="text" id="f-baja-t" data-fecha="f-baja" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off"><button type="button" class="cal" data-cal="f-baja" aria-label="Elegir la fecha de baja en el calendario">📅</button><input type="date" id="f-baja" tabindex="-1" aria-hidden="true"></div></div>
           </div>
           <label class="campo"><span>Observaciones para quien carga las pantallas (opcional)</span>
             <textarea id="f-obs" rows="3" maxlength="600" placeholder="Ej.: esta oferta sólo sale los fines de semana en el ATE"></textarea></label>

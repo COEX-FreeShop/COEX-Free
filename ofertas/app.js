@@ -378,12 +378,38 @@ $('#b-enviar').onclick = () => DEMO ? estadoVideo('El envío automático a panta
 });
 // ---------- fechas en pantallas ----------
 const fmtFecha = iso => iso ? iso.split('-').reverse().join('/') : '';
+// Los casilleros visibles muestran dd/mm/aaaa siempre; el valor real (aaaa-mm-dd) queda en el input de fecha escondido
+function fechaATexto(id) {
+  const d = $('#' + id), t = $('#' + id + '-t');
+  if (document.activeElement !== t) t.value = fmtFecha(d.value);
+  t.classList.toggle('falta', d.classList.contains('falta'));
+}
+document.querySelectorAll('[data-fecha]').forEach(t => {
+  const d = $('#' + t.dataset.fecha);
+  t.addEventListener('input', () => {
+    // pone las barras solas: 30112026 -> 30/11/2026
+    const n = t.value.replace(/\D/g, '').slice(0, 8);
+    t.value = [n.slice(0, 2), n.slice(2, 4), n.slice(4)].filter(Boolean).join('/');
+    const m = t.value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const iso = m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+    const ok = iso && !isNaN(new Date(iso + 'T12:00')) && new Date(iso + 'T12:00').getDate() === +m[1];
+    if (ok || !n) { d.value = ok ? iso : ''; d.dispatchEvent(new Event('change', { bubbles: true })); }
+    t.classList.toggle('falta', !!n && !ok && n.length === 8);
+  });
+  t.addEventListener('blur', () => fechaATexto(t.dataset.fecha));
+  d.addEventListener('change', () => setTimeout(() => fechaATexto(t.dataset.fecha)));
+});
+document.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => {
+  const d = $('#' + b.dataset.cal);
+  try { d.showPicker(); } catch (_) { d.focus(); d.click(); }
+});
 function revisarFechas() {
   const p = $('#f-pub'), b = $('#f-baja');
-  p.classList.toggle('falta', !p.value); b.classList.toggle('falta', !b.value);
-  const error = m => { $('#v-estado').textContent = m; $('#v-estado').className = 'estado error'; (p.value ? b : p).focus(); throw new Error(m); };
-  if (!p.value || !b.value) error('Completá la fecha de publicación y la fecha de baja.');
-  if (b.value < p.value) { b.classList.add('falta'); error('La fecha de baja no puede ser anterior a la de publicación.'); }
+  p.classList.toggle('falta', !p.value); b.classList.toggle('falta', !b.value || (p.value && b.value < p.value));
+  fechaATexto('f-pub'); fechaATexto('f-baja');
+  const error = m => { $('#v-estado').textContent = m; $('#v-estado').className = 'estado error'; $(p.value ? '#f-baja-t' : '#f-pub-t').focus(); throw new Error(m); };
+  if (!p.value || !b.value) error('Completá la fecha de publicación y la fecha de baja (dd/mm/aaaa).');
+  if (b.value < p.value) error('La fecha de baja no puede ser anterior a la de publicación.');
   return { pub: fmtFecha(p.value), baja: fmtFecha(b.value) };
 }
 ['#f-pub', '#f-baja'].forEach(sel => $(sel).addEventListener('change', e => {
@@ -443,6 +469,7 @@ $('#b-reset').onclick = async () => {
     $('#f-pub').value = D.publicacion && D.publicacion >= hoy ? D.publicacion : hoy;
     $('#f-baja').value = D.baja && D.baja >= $('#f-pub').value ? D.baja : '';
     $('#f-baja').min = $('#f-pub').value;
+    fechaATexto('f-pub'); fechaATexto('f-baja');
     $('#f-obs').value = D.observaciones || '';
     estado('Listo', 'ok');
   } catch (err) { console.error(err); estado('No se pudieron cargar los recursos de la plantilla.', 'error'); }
