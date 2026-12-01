@@ -7,6 +7,10 @@
 //  Apps Script.
 //  Si queda vacío, cada dispositivo puede cargarla desde "Configuración".
 // =====================================================================
+//  REGISTRO_URL: la "Aplicación web" del registro de uso (apps-script/Registro.gs,
+//  ver apps-script/LEEME-registro.md). Vacío = no se registra nada.
+// =====================================================================
 export const CONFIG = {
+  REGISTRO_URL: '',
   SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyqro_uRLvEkUeAxLKRLWKYDQaAJwHpEQ25xeE5LPevx8EKF_Q_xATu41Vzqb5e5vIS/exec',
 };

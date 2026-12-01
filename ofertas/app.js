@@ -2,6 +2,9 @@ import { cargarRecursos, ejemploProducto, dibujar, DW, FORMATOS, SELLOS, ponerSe
 import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, marcar, aCanvas, buscarEnGoogle } from './imagen.js';
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
+import { registrar } from './registro.js';
+// datos que acompañan cada registro de uso (nada personal)
+const uso = extra => ({ demo: DEMO, plantilla: D.plantilla, tamano: D.tamano, marca: !!D.marca, ...extra });
 
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
 // la demo guarda sus datos aparte, para no mezclarse con la versión real en el mismo navegador
@@ -205,6 +208,7 @@ async function marcaCambio(lista = true) {
 }
 $('#marca').onchange = e => { D.marca = e.target.value || (DEMO ? 'demo' : ''); marcaCambio(); };
 $('#marca-nueva').onclick = () => {
+  registrar('marca_nueva', uso());
   const m = { id: 'm' + Date.now().toString(36), nombre: 'Mi marca', prim: '#1B7F5A', acc: '#F28C28', logo: '', eslogan: '', fuente: 'Montserrat', fondo: 'clasico' };
   D.marcas = [...(D.marcas || []), m]; D.marca = m.id; marcaCambio();
   $('#marca-det').open = true; setTimeout(() => document.querySelector('[data-m=nombre]').select(), 50);
@@ -228,6 +232,7 @@ $('#marca-logo').onchange = e => intentar(async () => {
 });
 $('#marca-bajar').onclick = () => {
   const m = marcaActual();
+  if (m) registrar('marca_descarga', uso());
   if (!m) { estado('Elegí o creá un diseño de marca para descargarlo.', 'error'); return; }
   const { id, ...datos } = m;
   descargar(new Blob([JSON.stringify({ tipo: 'plantilla-de-marca', version: 1, ...datos }, null, 1)], { type: 'application/json' }),
@@ -342,6 +347,7 @@ $('#b-imprimir').onclick = async () => {
   let pg = document.getElementById('estilo-pagina');
   if (!pg) { pg = document.createElement('style'); pg.id = 'estilo-pagina'; document.head.append(pg); }
   pg.textContent = `@page { size:${w}mm ${h}mm; margin:0; }`;
+  registrar('imprimir', uso());
   window.print();
 };
 $('#b-pdf').onclick = () => intentar(async () => {
@@ -351,9 +357,11 @@ $('#b-pdf').onclick = () => intentar(async () => {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [w, h], compress: true });
   pdf.addImage(renderFijo(D.tamano, impAncho()).toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, w, h);
   pdf.save(nombreArchivo(`${D.tamano}.pdf`));
+  registrar('pdf', uso());
   estado('PDF descargado ✓', 'ok');
 });
 $('#b-jpg').onclick = () => {
+  registrar('jpg', uso({ tamano: 'pantalla' }));
   renderFijo('pantalla', 1920).toBlob(b => descargar(b, nombreArchivo('jpg')), 'image/jpeg', 0.93);
 };
 function descargar(blob, nombre) {
@@ -375,6 +383,7 @@ $('#b-video').onclick = () => intentar(async () => {
     videoBlob = await generarVideo(structuredClone(D), producto, p => { barra.style.width = Math.round(p * 100) + '%'; });
     const v = $('#video'); v.src = URL.createObjectURL(videoBlob); v.hidden = false; v.play().catch(() => { });
     const ext = videoBlob.type.includes('webm') ? 'webm' : 'mp4';
+    registrar('video', uso({ tamano: 'pantalla' }));
     const a = $('#b-bajar'); a.href = v.src; a.download = nombreArchivo(ext); a.textContent = 'Descargar ' + ext.toUpperCase();
     $('#v-acciones').hidden = false;
     $('#v-estado').textContent = `Listo · ${(videoBlob.size / 1048576).toFixed(1)} MB`; $('#v-estado').className = 'estado ok';
@@ -448,6 +457,7 @@ $('#b-enviar').onclick = () => DEMO ? estadoVideo(`El envío automático a panta
     $('#v-estado').innerHTML = `Enviado ✓ — <a href="${esc(j.url)}" target="_blank" rel="noopener">ver en Drive</a>`;
     $('#v-estado').className = 'estado ok';
     estado('Video enviado ✓', 'ok');
+    registrar('enviar', uso({ tamano: 'pantalla' }));
   } catch (err) {
     $('#v-estado').textContent = 'No se envió: ' + err.message; $('#v-estado').className = 'estado error';
     throw err;
@@ -557,5 +567,6 @@ $('#b-reset').onclick = async () => {
     fechaATexto('f-pub'); fechaATexto('f-baja');
     $('#f-obs').value = D.observaciones || '';
     estado('Listo', 'ok');
+    registrar('abrir', uso());
   } catch (err) { console.error(err); estado('No se pudieron cargar los recursos de la plantilla.', 'error'); }
 })();
