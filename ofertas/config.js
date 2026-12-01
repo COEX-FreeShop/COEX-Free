@@ -11,6 +11,6 @@
 //  ver apps-script/LEEME-registro.md). Vacío = no se registra nada.
 // =====================================================================
 export const CONFIG = {
-  REGISTRO_URL: '',
+  REGISTRO_URL: 'https://script.google.com/macros/s/AKfycbxIyq4W2pqTZw1Du_dxqf9tcUxmLmjhA1PpKYnLpZcbX8VqhekB-ny5fB5zEVeHA3jsZw/exec',
   SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyqro_uRLvEkUeAxLKRLWKYDQaAJwHpEQ25xeE5LPevx8EKF_Q_xATu41Vzqb5e5vIS/exec',
 };
