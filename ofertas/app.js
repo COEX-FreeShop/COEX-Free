@@ -354,8 +354,20 @@ $('#b-pdf').onclick = () => intentar(async () => {
   estado('Armando el PDF…');
   const { jsPDF } = await import(JSPDF);
   const [w, h] = FORMATOS[D.tamano].mm;
-  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [w, h], compress: true });
-  pdf.addImage(renderFijo(D.tamano, impAncho()).toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, w, h);
+  // Hoja A4 con la tarjeta a tamaño real en el centro y marcas de corte: así el visor o la impresora
+  // no la agrandan para llenar la página (pasaba con un PDF del mismo tamaño que la tarjeta).
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const PW = 210, PH = 297, x = (PW - w) / 2, y = (PH - h) / 2;
+  pdf.addImage(renderFijo(D.tamano, impAncho()).toDataURL('image/jpeg', 0.95), 'JPEG', x, y, w, h);
+  pdf.setDrawColor(0); pdf.setLineWidth(0.2);
+  const m = 3, L = 7; // separación y largo de las marcas de corte
+  for (const cx of [x, x + w]) for (const cy of [y, y + h]) {
+    const dx = cx === x ? -1 : 1, dy = cy === y ? -1 : 1;
+    pdf.line(cx + dx * m, cy, cx + dx * (m + L), cy);
+    pdf.line(cx, cy + dy * m, cx, cy + dy * (m + L));
+  }
+  pdf.setFontSize(9); pdf.setTextColor(110);
+  pdf.text(`Tarjeta de ${FORMATOS[D.tamano].nombre}. Imprimir en A4 al 100% (tamaño real) y recortar por las marcas.`, PW / 2, y + h + 18, { align: 'center' });
   pdf.save(nombreArchivo(`${D.tamano}.pdf`));
   registrar('pdf', uso());
   estado('PDF descargado ✓', 'ok');
