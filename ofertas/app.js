@@ -3,8 +3,11 @@ import { blobAImagen, blobDesdeURL, quitarFondoLiso, quitarFondoIA, recortar, ma
 import { generarVideo } from './video.js';
 import { CONFIG } from './config.js';
 import { registrar } from './registro.js';
-// datos que acompañan cada registro de uso (nada personal)
-const uso = extra => ({ demo: DEMO, plantilla: D.plantilla, tamano: D.tamano, marca: !!D.marca, ...extra });
+import * as NAV from './temas/navidad.js';
+// datos que acompañan cada registro de uso (nada personal); el diseño de Navidad cuenta como el original
+const uso = extra => ({ demo: DEMO, plantilla: D.plantilla, tamano: D.tamano, marca: !!D.marca && D.marca !== NAV.ID, ...extra });
+// diseño de temporada disponible (sólo en la versión real y hasta la fecha de NAV.HASTA)
+const navidadDisponible = () => !DEMO && NAV.vigente();
 
 const JSPDF = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/+esm';
 // la demo guarda sus datos aparte, para no mezclarse con la versión real en el mismo navegador
@@ -182,6 +185,11 @@ $('#sello-archivo').onchange = e => intentar(async () => {
 const marcaActual = () => (D.marcas || []).find(m => m.id === D.marca);
 const logos = new Map(); // id -> imagen del logo ya cargada
 async function aplicarMarca() {
+  if (D.marca === NAV.ID && !navidadDisponible()) D.marca = '';   // pasada la temporada vuelve solo al original
+  if (D.marca === NAV.ID) {
+    await ponerTema({ id: NAV.ID }, null);
+    $('#marca-actual').textContent = 'Navidad'; $('#marca-borrar').hidden = true; return;
+  }
   const m = marcaActual();
   let logo = null;
   if (m && m.logo) { logo = logos.get(m.id + m.logo.length); if (!logo) { logo = await blobAImagen(await (await fetch(m.logo)).blob()); logos.set(m.id + m.logo.length, logo); } }
@@ -193,6 +201,7 @@ $('#marca-fuente').innerHTML = Object.keys(FUENTES).map(f => `<option value="${f
 $('#marca-fondo').innerHTML = Object.entries(ESTILOS_FONDO).map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
 function listaMarcas() {
   $('#marca').innerHTML = (DEMO ? '' : '<option value="">Original (Colonia Express)</option>') +
+    (navidadDisponible() ? `<option value="${NAV.ID}">🎄 ${NAV.NOMBRE}</option>` : '') +
     (D.marcas || []).map(m => `<option value="${m.id}">${esc(m.nombre || 'Sin nombre')}</option>`).join('');
   $('#marca').value = D.marca || '';
   const m = marcaActual(); $('#marca-editor').hidden = !m;
@@ -334,7 +343,7 @@ lienzo.addEventListener('drop', e => {
 });
 
 // ---------- impresión y PDF ----------
-const nombreArchivo = ext => `oferta_${(D.titulo + ' ' + D.sub).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'producto'}_${new Date().toISOString().slice(0, 10)}.${ext}`;
+const nombreArchivo = ext => `oferta${D.marca === NAV.ID ? '-navidad' : ''}_${(D.titulo + ' ' + D.sub).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'producto'}_${new Date().toISOString().slice(0, 10)}.${ext}`;
 const IMP_PPP = 400;
 const impAncho = () => Math.round(FORMATOS[D.tamano].mm[0] / 25.4 * IMP_PPP);
 

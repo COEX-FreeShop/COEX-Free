@@ -5,7 +5,10 @@
 //  El mismo dibujo se usa para la vista previa, el PDF 10×15 y el video.
 // =====================================================================
 
+import * as NAV from './temas/navidad.js';
 export const DW = 5775;
+// Diseño de temporada "Navidad" (ver temas/navidad.js): se activa desde el selector de diseño de marca
+let NAVIDAD = false;
 // Versión de prueba: la página de demo pone window.COEX_DEMO = true antes de cargar el código
 export const DEMO = !!globalThis.COEX_DEMO;            // ancho de la mesa de trabajo
 // Impresos: el diseño de 3:2 (15 × 10) se estira hacia abajo para formatos más altos;
@@ -67,25 +70,27 @@ export async function cargarFuente(fam) {
   }
   try { await Promise.all(FUENTES[fam].map(w => document.fonts.load(`${w} 100px "${fam}"`))); } catch (_) { }
 }
+// en Navidad, los estilos marcados con "nav" (nombre del producto) van en Fraunces
+const fe = (e, px) => NAVIDAD && e.nav ? `900 ${px}px "Fraunces", Georgia, serif` : fuente(e.w, px);
 const cacheBase = new Map();
 // Línea de base calculada para que el texto de referencia ocupe exactamente la caja que tenía en el PSD
 function lineaBase(e) {
-  const k = `${FAM}|${e.w}|${e.px}|${e.ref}|${e.b}`;
+  const k = `${FAM}|${NAVIDAD && e.nav}|${e.w}|${e.px}|${e.ref}|${e.b}`;
   if (!cacheBase.has(k)) {
-    medidor.font = fuente(e.w, e.px);
+    medidor.font = fe(e, e.px);
     cacheBase.set(k, e.b - medidor.measureText(e.ref).actualBoundingBoxDescent);
   }
   return cacheBase.get(k);
 }
 function ancho(ctx, s, e, px) {
-  ctx.font = fuente(e.w, px);
+  ctx.font = fe(e, px);
   if (!e.track) return ctx.measureText(s).width;
   const cs = [...s];
   let t = 0; for (const c of cs) t += ctx.measureText(c).width;
   return t + (e.track / 1000) * px * Math.max(0, cs.length - 1);
 }
 function escribir(ctx, s, e, px, x, y) { // x = borde izquierdo
-  ctx.font = fuente(e.w, px); ctx.fillStyle = e.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.font = fe(e, px); ctx.fillStyle = e.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   if (!e.track) { ctx.fillText(s, x, y); return; }
   for (const c of s) { ctx.fillText(c, x, y); x += ctx.measureText(c).width + (e.track / 1000) * px; }
 }
@@ -150,7 +155,7 @@ function rr(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 function caja(ctx, b) {
-  rr(ctx, b.x, b.y, b.w, b.h, b.r);
+  rr(ctx, b.x, b.y, b.w, b.h, NAVIDAD ? Math.max(b.r, 60) : b.r);   // en Navidad, esquinas más redondeadas
   if (b.fill) { ctx.fillStyle = b.fill; ctx.fill(); }
   if (b.stroke) { ctx.lineWidth = b.lw || 7; ctx.strokeStyle = b.stroke; ctx.stroke(); }
 }
@@ -188,6 +193,7 @@ const E = {
 const PIE = { px: 150, color: AZUL, cx: 3000, maxW: 3500, b: 3080 };
 // cada estilo de texto recuerda si era azul (color principal) para poder cambiarlo con la marca
 for (const e of [...Object.values(E), PIE]) e.rol = e.color === AZUL ? 'prim' : null;
+E.titulo.nav = E.mtit.nav = E.mtit2.nav = true;
 
 // ---------- diseño de marca ----------
 // tema = null -> diseño original. tema = { nombre, prim, acc, eslogan } + imagen del logo
@@ -243,6 +249,17 @@ function fondoDibujado(estilo, prim, acc) {
   return c;
 }
 export async function ponerTema(tema, logo) {
+  NAVIDAD = !!(tema && tema.id === NAV.ID);
+  if (NAVIDAD) {
+    // diseño de temporada: colores, fondo e ilustraciones propios; logo y textos de Colonia Express
+    await Promise.all([NAV.cargarIlustraciones(), NAV.cargarFuentes()]);
+    TEMA = null; logoTema = null; FAM = 'Montserrat';
+    AZUL = NAV.PAL.NAVY; ROJO = NAV.PAL.COR;
+    for (const e of [...Object.values(E), PIE]) if (e.rol === 'prim') e.color = AZUL;
+    if (!cacheTema.has(NAV.ID)) cacheTema.set(NAV.ID, { fondo: NAV.fondo(R.fondoOrig.width, R.fondoOrig.height), bolsa: R.bolsaOrig });
+    Object.assign(R, cacheTema.get(NAV.ID));
+    cacheProd.key = null; return;
+  }
   TEMA = tema && tema.prim ? tema : null; logoTema = TEMA ? logo : null;
   AZUL = TEMA ? TEMA.prim : AZUL_ORIG; ROJO = TEMA ? TEMA.acc : ROJO_ORIG;
   for (const e of [...Object.values(E), PIE]) if (e.rol === 'prim') e.color = AZUL;
@@ -325,6 +342,8 @@ function capaProducto(img, foto, k) {
   cv.width = Math.max(1, Math.round(r.w * k)); cv.height = Math.max(1, Math.round(r.h * k));
   const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
   c.drawImage(img, 0, 0, cv.width, cv.height);
+  // en Navidad la foto va limpia (sin la textura de papel)
+  if (NAVIDAD) { cacheProd.key = key; cacheProd.cv = cv; return { cv, r }; }
   // "Shade" (multiplicar 79 %) recortado a la silueta del producto
   c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.788;
   c.drawImage(R.textura, r.x * FONDO_ESC, (r.y - FONDO_Y) * FONDO_ESC, r.w * FONDO_ESC, r.h * FONDO_ESC, 0, 0, cv.width, cv.height);
@@ -366,7 +385,9 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
 
   // Íconos fijos a las esquinas
   const sello = d.sello || 'bolsa';
-  if (sello === 'bolsa') capa(ctx, an(t, 'bolsa'), 576, 320, () => ctx.drawImage(R.bolsa, 365, 108, 422, 423));
+  // Navidad: módulos ilustrados en las esquinas en lugar de las bolsitas
+  if (NAVIDAD) NAV.modulos(ctx, F.h, t, sello !== 'bolsa' && sello !== 'ninguno');
+  else if (sello === 'bolsa') capa(ctx, an(t, 'bolsa'), 576, 320, () => ctx.drawImage(R.bolsa, 365, 108, 422, 423));
   const ly = F.h - 3247 + 2842;
   capa(ctx, an(t, 'logo'), 5263, ly + 166, () => {
     dibujarLogo(ctx, ly);
@@ -377,7 +398,10 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
   // Producto
   if (producto && d.plantilla !== 'generica' && (d.plantilla !== 'marca' || d.fotoMarca)) {
     const { cv, r } = capaProducto(producto, d.foto || {}, k);
-    capa(ctx, an(t, 'producto'), r.x + r.w / 2, r.y + r.h, () => ctx.drawImage(cv, r.x, r.y, r.w, r.h));
+    capa(ctx, an(t, 'producto'), r.x + r.w / 2, r.y + r.h, () => {
+      if (NAVIDAD) { ctx.fillStyle = 'rgba(27,36,73,0.14)'; ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, r.y + r.h - 6, r.w * 0.55, 46, 0, 0, 7); ctx.fill(); }
+      ctx.drawImage(cv, r.x, r.y, r.w, r.h);
+    });
   }
 
   const P = d.plantilla;
@@ -462,6 +486,7 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
       fila(ctx, [{ s: up(d.rotAntes), e: E.d_arot }], 2654, b1.w - 120);
       fila(ctx, [{ s: precio(d.moneda, d.antes), e: E.d_apre, tachar: d.tachar }], 2659, b1.w - 120);
     });
+    if (NAVIDAD) capa(ctx, an(t, 'caja2'), b2.x + b2.w / 2, b2.y + b2.h / 2, () => NAV.icono(ctx, 'Estrella', b2.x + b2.w - 60, b2.y + 40, 300, t));
     }
   } else if (P === 'cantidad') {
     const b1 = { x: 2782, y: 1419, w: 2116, h: 411, r: 20, stroke: AZUL, lw: 8 };
@@ -475,7 +500,7 @@ export function dibujar(ctx, d, formato = 'pantalla', t = null, producto = null)
     const x0 = 2134, x1 = 5567, gap = 127;
     const w = (x1 - x0 - gap * (n - 1)) / n;
     promos.slice(0, 4).forEach((p, i) => {
-      const b = { x: x0 + i * (w + gap), y: 1887, w, h: 658, r: 20, fill: ROJO };
+      const b = { x: x0 + i * (w + gap), y: 1887, w, h: 658, r: 20, fill: NAVIDAD && i % 2 ? NAV.PAL.COB : ROJO };
       const cx = b.x + w / 2;
       capa(ctx, an(t, 'promo' + i), cx, b.y + b.h / 2, () => {
         caja(ctx, b);
@@ -548,7 +573,7 @@ function dibujarCierre(ctx, t, F, k) {
   const inc = 900, x = -inc - 400 + e * (DW + 2 * inc + 400);
   const banda = (x0, color) => { ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(x0 + inc, 0); ctx.lineTo(x0, H); ctx.lineTo(-10, H); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
   banda(x + 260, ROJO);
-  const AZUL_MARCA = TEMA ? TEMA.prim : AZUL_MARCA_ORIG;
+  const AZUL_MARCA = TEMA ? TEMA.prim : NAVIDAD ? NAV.PAL.NAVY : AZUL_MARCA_ORIG;
   banda(x, AZUL_MARCA);
 
   const blanco = '#fff';
@@ -589,6 +614,14 @@ function dibujarCierre(ctx, t, F, k) {
   }, 0);
 
   const tagPx = 200, tagY = logoY + logoH / 2 + 430;
+  if (NAVIDAD) {
+    // Navidad: "Tus regalos viajan con vos" en Fraunces itálica coral, en lugar de "La mejor forma de cruzar"
+    aparece(12.25, 0.8, () => {
+      ctx.fillStyle = NAV.PAL.ROS; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = 'italic 600 300px "Fraunces", Georgia, serif'; ctx.fillText('Tus regalos viajan con vos', DW / 2, tagY + 60);
+    });
+    ctx.restore(); return;
+  }
   const t1 = "La mejor forma de ";
   ctx.font = fuente(500, tagPx); const w1 = ctx.measureText(t1).width;
   const xh = ctx.measureText("a").actualBoundingBoxAscent; // altura de las minúsculas de Montserrat
