@@ -33,8 +33,10 @@ function cargarImg(src) {
   return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 }
 export async function cargarRecursos(base = 'assets/') {
-  const [fondo, textura, bolsa, logo, logoBlanco] = await Promise.all(
-    ['fondo.jpg', 'textura.jpg', 'bolsa.png', 'logo.png', 'logo-blanco.png'].map(f => cargarImg(base + f)));
+  // fondo-liso.png: el fondo del PSD sin la textura de "polvo" (puntitos y grano), con los colores lisos
+  const [fondo, bolsa, logo, logoBlanco] = await Promise.all(
+    ['fondo-liso.png', 'bolsa.png', 'logo.png', 'logo-blanco.png'].map(f => cargarImg(base + f)));
+  const textura = null;
   Object.assign(R, { fondo, textura, bolsa, logo, logoBlanco, fondoOrig: fondo, bolsaOrig: bolsa });
   const fantasie = new FontFace('Fantasie', `url(${base}Fantasie.otf)`);
   document.fonts.add(await fantasie.load());
@@ -219,7 +221,7 @@ export const ESTILOS_FONDO = { clasico: 'Clásico (franjas)', minimal: 'Minimali
 function fondoDibujado(estilo, prim, acc) {
   const W = R.fondoOrig.width, H = R.fondoOrig.height, k = W / 2000; // coordenadas pensadas sobre 2000 x 1333
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'); g.drawImage(R.textura, 0, 0, W, H); g.scale(k, k);
+  const g = c.getContext('2d'); g.fillStyle = '#F6F6F6'; g.fillRect(0, 0, W, H); g.scale(k, k);
   const linea = y => { g.fillStyle = prim; g.fillRect(652, y - 4, 1288, 8); };
   const poli = (pts, color, a = 1) => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); g.globalAlpha = 1; };
   if (estilo === 'minimal') {
@@ -325,11 +327,7 @@ function capaProducto(img, foto, k) {
   cv.width = Math.max(1, Math.round(r.w * k)); cv.height = Math.max(1, Math.round(r.h * k));
   const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
   c.drawImage(img, 0, 0, cv.width, cv.height);
-  // "Shade" (multiplicar 79 %) recortado a la silueta del producto
-  c.globalCompositeOperation = 'multiply'; c.globalAlpha = 0.788;
-  c.drawImage(R.textura, r.x * FONDO_ESC, (r.y - FONDO_Y) * FONDO_ESC, r.w * FONDO_ESC, r.h * FONDO_ESC, 0, 0, cv.width, cv.height);
-  c.globalCompositeOperation = 'destination-in'; c.globalAlpha = 1;
-  c.drawImage(img, 0, 0, cv.width, cv.height);
+  // (sin la textura "Shade" del PSD: el producto va limpio)
   cacheProd.key = key; cacheProd.cv = cv;
   return { cv, r };
 }
